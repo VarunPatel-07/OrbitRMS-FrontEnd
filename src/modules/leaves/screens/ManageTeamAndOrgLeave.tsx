@@ -346,7 +346,7 @@ function ManageTeamAndOrgLeave({
          // }
          const endPointArr: endpointObject[] = [
             {
-               endPoint: `attendance/apply/leave?employee-id${data?.selectedEmployee?.id}`,
+               endPoint: `attendance/leave/apply?employee-id${data?.selectedEmployee?.id}`,
                protected: true,
                data: multipartFormData,
                header: {
@@ -436,7 +436,7 @@ function ManageTeamAndOrgLeave({
    return (
       <>
          <div className='w-full h-full flex flex-col max-h-[calc(100vh-215px)] overflow-auto rounded-b-lg hide-scrollbar'>
-            <div className='w-full p-4'>
+            <div className='w-full p-4 bg-white border border-black/10 border-y-0'>
                <div className='w-full flex items-stretch max-w-full flex-nowrap gap-4 overflow-auto hide-scrollbar'>
                   {isFetchingData ? (
                      <LeaveBalanceSkeleton totalNumberOfCards={6} />
@@ -460,7 +460,7 @@ function ManageTeamAndOrgLeave({
                ) : (
                   <>
                      <div className='relative grow'>
-                        <div className='sticky top-0 bg-gray-50 z-50'>
+                        <div className='sticky top-0 bg-white z-50'>
                            <TableFilterSearchBar
                               filterColumnsArray={searchFilterArray}
                               handelApplyFilterFunc={handelApplyLeaveFilter}
