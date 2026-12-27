@@ -29,7 +29,8 @@ Follow these steps to set up and run the OrbitRMS-FrontEnd on your local machine
 
 ### Prerequisites
 
-- **Node.js**: Ensure Node.js is installed on your system.
+- **Node.js 24 LTS**: With nvm, run `nvm install` in the project folder (it reads `.nvmrc`).
+- **pnpm**: Run `corepack enable`. npm and yarn are blocked in this project.
 - **Git**: For version control.
 
 ### Installation
@@ -58,7 +59,7 @@ Follow these steps to set up and run the OrbitRMS-FrontEnd on your local machine
 1.  **Start the Development Server**:
 
     ```
-    pnpm start
+    pnpm dev
     ```
 
     The application will be accessible at `http://localhost:3000`.

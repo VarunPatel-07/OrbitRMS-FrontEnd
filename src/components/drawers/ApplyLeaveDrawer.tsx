@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 
 import { FaStarOfLife } from 'react-icons/fa';
 import { IoClose, IoInformationCircleOutline } from 'react-icons/io5';
@@ -46,9 +46,50 @@ function ApplyLeaveDrawer({
   employeesData,
   setShowModal,
   onApply,
+  editLeaveData,
 }: ApplyLeaveModalProps) {
   const [formData, setFormData] = useState<ApplyLeaveForm>(initialForm);
   const [errors, setErrors] = useState<Record<string, string> | null>(null);
+
+  const isEditMode = !!editLeaveData?.id;
+
+  useEffect(() => {
+    if (!showModal || !editLeaveData?.id) return;
+
+    const selectedLeaveType =
+      leaveTypes?.find(
+        (item) => item?.leave_type_id === editLeaveData?.leave_type_id
+      ) || null;
+
+    const notifyToEmployees: LeaveEmployeeData[] =
+      editLeaveData?.notify_to_users?.map((user) => {
+        const employee = employeesData?.find((emp) => emp?.id === user?.id);
+        return (
+          employee || {
+            id: user?.id,
+            full_name: user?.full_name,
+            employee_code: user?.employee_code,
+            reporting_to_id: '',
+          }
+        );
+      }) || [];
+
+    setFormData({
+      leave_type: selectedLeaveType,
+      start_date: editLeaveData?.start_date
+        ? new Date(editLeaveData.start_date)
+        : null,
+      start_half: editLeaveData?.start_half || 'first_half',
+      end_date: editLeaveData?.end_date
+        ? new Date(editLeaveData.end_date)
+        : null,
+      end_half: editLeaveData?.end_half || 'second_half',
+      current_date: new Date().toISOString(),
+      description: editLeaveData?.description || '',
+      documents: [],
+      reporting_to_employee: notifyToEmployees,
+    });
+  }, [showModal, editLeaveData, leaveTypes, employeesData]);
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
@@ -148,10 +189,12 @@ function ApplyLeaveDrawer({
       <div className='flex justify-between items-center px-8 py-5 border-b border-gray-100'>
         <div>
           <h2 className='text-[1.35rem] font-bold tracking-tight text-gray-900'>
-            Apply Leave
+            {isEditMode ? 'Edit Leave' : 'Apply Leave'}
           </h2>
           <p className='text-xs text-gray-400 mt-0.5 font-medium'>
-            Fill in the details below to submit your request
+            {isEditMode
+              ? 'Update the details below to modify your request'
+              : 'Fill in the details below to submit your request'}
           </p>
         </div>
 
@@ -383,7 +426,7 @@ function ApplyLeaveDrawer({
             position='top'
             searchKey='full_name'
             options={employeesData}
-            labelFieldName='Refill Start From'
+            labelFieldName='Notify To'
             selectedValue={formData.reporting_to_employee}
             onSelectValBtn={handleSelectValButton}
             disabled={
@@ -418,7 +461,13 @@ function ApplyLeaveDrawer({
             background: loading ? '#9ca3af' : 'var(--them-green-color)',
           }}
         >
-          {loading ? <Loader loaderText='Applying...' /> : 'Apply Leave'}
+          {loading ? (
+            <Loader loaderText={isEditMode ? 'Updating...' : 'Applying...'} />
+          ) : isEditMode ? (
+            'Update Leave'
+          ) : (
+            'Apply Leave'
+          )}
         </Button>
       </div>
     </CommonDrawerContainer>

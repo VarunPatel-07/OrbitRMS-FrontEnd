@@ -7,19 +7,30 @@ import {
    GlobalStateContextApiProps,
 } from '@/contexts/globalState/GlobalStateContectApi';
 import { BreadcrumbsProps } from '@/interface/ComponentProps.interface';
+import { PermissionsModuleInterface } from '@/interface/UserProfile.interface';
 import ManageSelfLeave from '@/modules/leaves/screens/ManageSelfLeave';
 import ManageTeamAndOrgLeave from '@/modules/leaves/screens/ManageTeamAndOrgLeave';
+import AccessDeniedRedirect from '@/routes/AccessDeniedRedirect';
 
 import Breadcrumbs from '@/components/common/Breadcrumbs';
 import Button from '@/components/common/Button';
 import LeavesTabs from '@/components/LeavesTabs';
 import PageNotFound from '@/components/PageNotFound';
-import {
-   DEFAULT_LEAVE_TAB,
-   LEAVE_MODULE_TAB_TYPE,
-   LEAVE_MODULE_TAB_TYPE_OBJECT,
-} from '@/utils/constants/global.constants';
-import AccessDeniedRedirect from '@/routes/AccessDeniedRedirect';
+import { LEAVE_MODULE_TAB_TYPE_OBJECT } from '@/utils/constants/global.constants';
+
+// Which sub module of the "leaves" permission controls each tab
+const LEAVE_TAB_PERMISSION: Record<
+   keyof typeof LEAVE_MODULE_TAB_TYPE_OBJECT,
+   string
+> = {
+   SELF: 'my_leaves',
+   TEAM: 'team_leaves',
+   ORGANIZATION: 'organization_leaves',
+};
+
+const canView = (module?: PermissionsModuleInterface) =>
+   !!module?.is_active &&
+   module.permissions.some((item) => item.label === 'view' && item.is_allowed);
 
 function Leaves() {
    const { GlobalStateProvider } = useContext(
@@ -27,7 +38,34 @@ function Leaves() {
    ) as GlobalStateContextApiProps;
    const [searchParam, setSearchParams] = useSearchParams();
 
-   const tabType = searchParam.get('tab');
+   const leavesModule =
+      GlobalStateProvider?.roles_permissions?.permissions?.find(
+         (item) => item.module_label === 'leaves'
+      );
+
+   // Only the tabs the user has the view permission for
+   const visibleTabs: Record<string, string> = canView(leavesModule)
+      ? Object.fromEntries(
+           Object.entries(LEAVE_MODULE_TAB_TYPE_OBJECT).filter(([key]) =>
+              canView(
+                 leavesModule?.sub_modules?.find(
+                    (item) =>
+                       item.module_label ===
+                       LEAVE_TAB_PERMISSION[
+                          key as keyof typeof LEAVE_TAB_PERMISSION
+                       ]
+                 )
+              )
+           )
+        )
+      : {};
+
+   const allowedTabs = Object.values(visibleTabs);
+   const urlTab = searchParam.get('tab');
+
+   // Fall back to the first allowed tab if the url tab is missing, invalid or not permitted
+   const tabType =
+      urlTab && allowedTabs.includes(urlTab) ? urlTab : allowedTabs[0];
 
    // Some Coman State For All The Type
    const [showAddLaveModal, setShowAddLeaveModal] = useState<boolean>(false);
@@ -51,7 +89,7 @@ function Leaves() {
          label: 'leaves-manager',
          link: `/${organization}/leaves`,
       },
-      ...(tabType && LEAVE_MODULE_TAB_TYPE.includes(tabType)
+      ...(tabType
          ? [
               {
                  name: tabType,
@@ -62,7 +100,7 @@ function Leaves() {
          : []),
    ];
 
-   const getLeaveModuleOnTabType = (type: string | null) => {
+   const getLeaveModuleOnTabType = (type?: string) => {
       if (type === LEAVE_MODULE_TAB_TYPE_OBJECT.SELF) {
          return (
             <ManageSelfLeave
@@ -93,42 +131,27 @@ function Leaves() {
       }
    };
 
+   // Keep the url in sync with the tab that is actually shown
    useEffect(() => {
-      if (!tabType || !LEAVE_MODULE_TAB_TYPE.includes(tabType)) {
+      if (tabType && urlTab !== tabType) {
          const params = new URLSearchParams(searchParam);
-         params.set('tab', DEFAULT_LEAVE_TAB);
-         setSearchParams(params);
+         params.set('tab', tabType);
+         setSearchParams(params, { replace: true });
       }
-   }, []);
+   }, [tabType, urlTab, searchParam, setSearchParams]);
 
-   const segments = location.pathname.split('/').filter(Boolean);
-
-   const parentSection = segments[1];
-   const childSection = segments[2];
-
-   const permissionData = GlobalStateProvider.roles_permissions.permissions
-      .find((item) => item.module_label == parentSection.replace('-', '_'))
-      ?.sub_modules?.find((item) => item.module_label == childSection);
-
-   const hasNoViewHolidayPermission =
-      !permissionData ||
-      !permissionData.is_active ||
-      !permissionData?.permissions?.some(
-         (item) => item.label == 'view' && item.is_allowed
-      );
-
-   if (hasNoViewHolidayPermission)
+   if (!tabType)
       return (
          <AccessDeniedRedirect
-            message="You don't have permission For Holidays."
-            isAccessDenied={hasNoViewHolidayPermission}
+            message="You don't have permission for Leaves."
+            isAccessDenied
          />
       );
 
    return (
       <div className='w-full h-full bg-transparent relative'>
          <Breadcrumbs BreadcrumbsNavigationFlow={BreadcrumbsObjects} />
-         <div className='p-4 2xl:p-5 h-full pt-14!'>
+         <div className='p-4 2xl:p-5 h-full !pt-14'>
             <div className='rounded-xl h-full flex flex-col justify-end'>
                <div className='bg-white rounded-t-xl border border-black/10 px-6 py-4'>
                   <div className='flex items-center justify-between'>
@@ -155,7 +178,7 @@ function Leaves() {
                      <div className='flex flex-row items-stretch justify-end gap-10'>
                         <LeavesTabs
                            setShowAddLeaveModal={setShowAddLeaveModal}
-                           RenderTabsObjects={LEAVE_MODULE_TAB_TYPE_OBJECT}
+                           RenderTabsObjects={visibleTabs}
                         />
                         <Button
                            type='button'

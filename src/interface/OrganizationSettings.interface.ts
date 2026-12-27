@@ -2,7 +2,10 @@ import React, { SetStateAction } from 'react';
 
 import { SelectedFileArrayObjInterface } from '@/interface/Global.interface';
 
-import { LeaveEmployeeData } from './LeavesModule.interface';
+import {
+  LeaveEmployeeData,
+  ManageAppliedSelfLeavesInterface,
+} from './LeavesModule.interface';
 
 interface GeneralInfo {
   country_info: {
@@ -200,6 +203,7 @@ export interface ApplyLeaveModalProps {
   employeesData: LeaveEmployeeData[];
   setShowModal: React.Dispatch<SetStateAction<boolean>>;
   onApply: (data: ApplyLeaveForm, cb: () => void) => void;
+  editLeaveData?: ManageAppliedSelfLeavesInterface | null;
 }
 
 export interface ApplyTeamOrgLeaveModalProps {
