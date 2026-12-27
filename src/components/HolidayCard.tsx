@@ -5,7 +5,7 @@ import React, { useRef } from 'react';
 import { RiArrowLeftSLine, RiArrowRightSLine } from 'react-icons/ri';
 
 import { HolidayedPropsInterFace } from '@/interface/Dashboard.interface';
-import { Navigation } from 'swiper/modules';
+import { EffectFade, Navigation } from 'swiper/modules';
 import { Swiper, SwiperSlide } from 'swiper/react';
 
 import {
@@ -88,7 +88,7 @@ function HolidayCard(props: HolidayedPropsInterFace) {
         </div>
         <div className='w-full h-full flex items-end justify-start'>
           <Swiper
-            modules={[Navigation]}
+            modules={[Navigation, EffectFade]}
             navigation={{
               prevEl: prevRef.current,
               nextEl: nextRef.current,
@@ -105,7 +105,9 @@ function HolidayCard(props: HolidayedPropsInterFace) {
             spaceBetween={0}
             slidesPerView={1}
             allowTouchMove={false}
-            className='w-full h-full  px-4 py-5'
+            className='w-full h-full  px-0 py-0'
+            effect='fade'
+            fadeEffect={{ crossFade: true }}
           >
             {sortedHolidayData?.map((holiday) => {
               if (holiday?.date) {

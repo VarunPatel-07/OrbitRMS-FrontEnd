@@ -161,6 +161,7 @@ export interface TeamOrgLeaveModuleHeaderInterface {
 export interface ManageSelfLeaveColumnsInterface {
   GlobalStateProvider: GlobalContextStore;
   toggleViewLeaveDetails: (data: ManageAppliedSelfLeavesInterface) => void;
+  handelClickOnEditLeave: (data: ManageAppliedSelfLeavesInterface) => void;
 }
 
 export interface ManageTeamOrgLeaveColumnsInterface {

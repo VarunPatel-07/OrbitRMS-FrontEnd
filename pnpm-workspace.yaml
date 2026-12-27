@@ -1,0 +1,3 @@
+# pnpm blocks dependency build scripts unless they are approved here.
+allowBuilds:
+  esbuild: true

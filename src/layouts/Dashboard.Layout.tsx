@@ -44,7 +44,7 @@ function DashboardLayout() {
         <div className='w-full h-screen bg-white'>
           <div className='w-full flex flex-col h-full'>
             <Navbar />
-            <div className='w-full h-full flex-grow flex justify-stretch'>
+            <div className='w-full h-full flex-grow flex justify-stretch overflow-hidden'>
               <div className='w-fit'>
                 <SideBar />
               </div>

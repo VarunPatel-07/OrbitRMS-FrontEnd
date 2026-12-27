@@ -76,7 +76,7 @@ function AttendanceModule() {
   return (
     <div className='relative w-full h-full'>
       <Breadcrumbs BreadcrumbsNavigationFlow={BreadcrumbsObjects} />
-      <div className='p-4 2xl:p-5 h-full pt-14'>
+      <div className='p-4 2xl:p-5 h-full !pt-14'>
         <div className='bg-white rounded-xl h-full flex flex-col border border-black/10'>
           <div className='bg-white rounded-t-xl border-b border-black/10 px-6 py-4'>
             <div className='flex items-center justify-between'>

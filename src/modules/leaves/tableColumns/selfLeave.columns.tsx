@@ -17,6 +17,7 @@ import { formateDate, formatIsoDate } from '@/utils/helpers/commonHelpers';
 export const MANAGE_SELF_LEAVE_COLUMNS = ({
   GlobalStateProvider,
   toggleViewLeaveDetails,
+  handelClickOnEditLeave,
 }: ManageSelfLeaveColumnsInterface): Column[] => [
   {
     key: 'start_date',
@@ -234,11 +235,12 @@ export const MANAGE_SELF_LEAVE_COLUMNS = ({
                 className='text-gray-600 hover:bg-gray-100  p-2 rounded-lg transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed'
                 data-tooltip-id='edit_leave_button'
                 data-tooltip-content='Edit Leave'
+                onClick={() => handelClickOnEditLeave(data)}
               >
                 <MdModeEdit className='text-[20px]' />
               </Button>
               <Tooltip
-                id='view_leave_button'
+                id='edit_leave_button'
                 opacity={'100'}
                 className='z-[15] !bg-gray-900 !text-white text-xs !px-3 !py-1.5 !rounded-lg'
                 place='left'
@@ -256,7 +258,7 @@ export const MANAGE_SELF_LEAVE_COLUMNS = ({
             <IoEye className='text-[20px]' />
           </Button>
           <Tooltip
-            id='edit_leave_button'
+            id='view_leave_button'
             opacity={'100'}
             className='z-[15] !bg-gray-900 !text-white text-xs !px-3 !py-1.5 !rounded-lg'
             place='left'

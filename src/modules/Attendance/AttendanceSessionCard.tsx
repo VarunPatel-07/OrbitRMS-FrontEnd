@@ -13,8 +13,44 @@ import {
   formatDurationString,
   formateDate,
   formatHoursToHM,
+  ParseIsoDateToLocalDate,
   renderFormateTime,
 } from '@/utils/helpers/commonHelpers';
+
+const clampPercent = (value: number) => Math.min(100, Math.max(0, value));
+
+// Position each break on the session timeline as a % offset/width
+const getBreakSegments = (session: AttendanceSessionInterface) => {
+  const start = ParseIsoDateToLocalDate(session.punch_in_time)?.getTime();
+  const end = session.punch_out_time
+    ? ParseIsoDateToLocalDate(session.punch_out_time)?.getTime()
+    : Date.now();
+
+  if (!start || !end || end <= start) return [];
+  const total = end - start;
+
+  return (session.breaks ?? []).flatMap((b) => {
+    const breakStart = ParseIsoDateToLocalDate(b.break_start_time)?.getTime();
+    if (!breakStart) return [];
+    const breakEnd = b.break_end_time
+      ? ParseIsoDateToLocalDate(b.break_end_time)?.getTime() ?? Date.now()
+      : Date.now();
+
+    const left = clampPercent(((breakStart - start) / total) * 100);
+    const width = clampPercent(((breakEnd - breakStart) / total) * 100);
+
+    return [
+      {
+        id: b.id,
+        left,
+        width: Math.max(width, 1),
+        label: `Break ${renderFormateTime(b.break_start_time)} – ${
+          b.break_end_time ? renderFormateTime(b.break_end_time) : 'now'
+        }`,
+      },
+    ];
+  });
+};
 
 function AttendanceSessionRow({
   session,
@@ -30,115 +66,103 @@ function AttendanceSessionRow({
     setSelectedSession(null);
   };
 
+  const isOngoing = !session.punch_out_time;
+  const isCompleted = session?.status === 'completed';
+  const tooltipId = `attendance_row_${session.id}`;
+
+  const sessionDate = ParseIsoDateToLocalDate(session.punch_in_time);
+  const breakSegments = getBreakSegments(session);
+
+  const grossHours = isCompleted
+    ? formatDurationString(session.total_gross_minutes)
+    : calculateEffectiveGrossHors({ punchInTime: session?.punch_in_time });
+  const breakHours = isCompleted
+    ? formatDurationString(session.total_break_minutes)
+    : formatHoursToHM(calculateEffectiveBreakHours(session.breaks));
+  const effectiveHours = isCompleted
+    ? formatDurationString(session.total_effective_minutes)
+    : calculateEffectiveGrossHors({
+        punchInTime: session?.punch_in_time,
+        breakHours: calculateEffectiveBreakHours(session.breaks),
+      });
+
   return (
     <>
-      <div className='w-full min-h-[70px] flex items-center gap-0 rounded-xl border border-gray-200 bg-gray-100/30 hover:bg-gray-200/40 transition-colors overflow-hidden shadow-sm'>
-        {/* Date column */}
-        <div className='flex flex-col justify-center px-5 py-4 min-w-[140px] border-r border-gray-300/50'>
-          <span className='text-[11px] font-medium uppercase tracking-wider text-gray-400 mb-0.5'>
-            Date
-          </span>
+      <div className='w-full flex items-center gap-6 rounded-xl border border-gray-200 bg-white px-5 py-3.5 hover:border-gray-300 transition-colors'>
+        {/* Date */}
+        <div
+          className='flex items-center gap-2 min-w-[120px]'
+          data-tooltip-id={tooltipId}
+          data-tooltip-content={formateDate(
+            session?.created_at,
+            defaultDateFormate,
+            false
+          )}
+        >
+          {isOngoing && (
+            <span className='h-2 w-2 rounded-full bg-emerald-500 animate-pulse' />
+          )}
           <span className='text-sm font-semibold text-gray-800'>
-            {formateDate(session?.created_at, defaultDateFormate, false)}
+            {sessionDate?.toLocaleDateString(undefined, {
+              weekday: 'short',
+              day: '2-digit',
+              month: 'short',
+            })}
           </span>
         </div>
 
-        {/* Timeline column */}
-        <div className='flex-1 flex items-center gap-3 px-5 py-4'>
-          {/* Punch in */}
-          <div className='flex flex-col items-start'>
-            <span className='text-[10px] uppercase tracking-wider text-gray-400 mb-0.5'>
-              In
-            </span>
-            <span className='text-sm font-semibold text-gray-800'>
-              {renderFormateTime(session.punch_in_time)}
-            </span>
+        {/* Timeline */}
+        <div className='flex-1 flex items-center gap-3 min-w-0'>
+          <span className='text-sm tabular-nums text-gray-600 whitespace-nowrap'>
+            {renderFormateTime(session.punch_in_time)}
+          </span>
+          <div className='relative flex-1 h-1 rounded-full bg-gray-200'>
+            {breakSegments.map((segment) => (
+              <div
+                key={segment.id}
+                className='absolute top-0 h-full rounded-full bg-amber-400'
+                style={{ left: `${segment.left}%`, width: `${segment.width}%` }}
+                data-tooltip-id={tooltipId}
+                data-tooltip-content={segment.label}
+              />
+            ))}
           </div>
-
-          {/* Timeline bar */}
-          <div className='flex-1 flex items-center justify-center gap-1.5'>
-            <div className='w-2 h-2 rounded-full bg-green-400' />
-            <div className='w-[85%] h-1.5 rounded-full bg-gray-300/80 overflow-hidden flex'></div>
-
-            <div
-              className={`w-2 h-2 rounded-full ${
-                session.punch_out_time
-                  ? 'bg-gray-400'
-                  : 'bg-amber-400 animate-pulse'
-              }`}
-            />
-          </div>
-
-          {/* Punch out */}
-          <div className='flex flex-col items-end'>
-            <span className='text-[10px] uppercase tracking-wider text-gray-400 mb-0.5'>
-              Out
-            </span>
-            <span
-              className={`text-sm font-semibold ${session.punch_out_time ? 'text-gray-800' : 'text-amber-500'}`}
-            >
-              {session.punch_out_time
-                ? renderFormateTime(session.punch_out_time)
-                : 'ongoing'}
-            </span>
-          </div>
-        </div>
-
-        {/* Duration badge */}
-        <div className='flex flex-col items-center justify-center px-5 py-4 border-l border-gray-300/50 min-w-[90px]'>
-          <span className='text-[10px] uppercase tracking-wider text-blue-600 font-medium mb-0.5'>
-            Gross Hours
-          </span>
-          <span className='text-sm font-semibold text-gray-700'>
-            {session?.status !== 'completed'
-              ? calculateEffectiveGrossHors({
-                  punchInTime: session?.punch_in_time,
-                })
-              : formatDurationString(session.total_gross_minutes)}
-          </span>
-        </div>
-        <div className='flex flex-col items-center justify-center px-5 py-4 border-l border-gray-300/50 min-w-[90px]'>
-          <span className='text-[10px] uppercase tracking-wider text-yellow-600 font-medium mb-0.5'>
-            Break time
-          </span>
-          <span className='text-sm font-semibold text-gray-700'>
-            {session?.status !== 'completed'
-              ? formatHoursToHM(calculateEffectiveBreakHours(session.breaks))
-              : formatDurationString(session.total_break_minutes)}
-          </span>
-        </div>
-        <div className='flex flex-col items-center justify-center px-5 py-4 border-l border-gray-300/50 min-w-[90px]'>
-          <span className='text-[10px] uppercase tracking-wider text-green-600 font-medium mb-0.5'>
-            Effective Hours
-          </span>
-          <span className='text-sm font-semibold text-gray-700'>
-            {session?.status !== 'completed'
-              ? calculateEffectiveGrossHors({
-                  punchInTime: session?.punch_in_time,
-                  breakHours: calculateEffectiveBreakHours(session.breaks),
-                })
-              : formatDurationString(session.total_effective_minutes)}
-          </span>
-        </div>
-
-        {/* Action */}
-        <div className='border-l border-gray-300/50 px-4 flex items-center justify-center self-stretch'>
-          <Button
-            type='button'
-            className='text-gray-400 hover:text-gray-700 hover:bg-gray-100 p-2 rounded-lg transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed'
-            data-tooltip-id='view_leave_button'
-            data-tooltip-content='View Details Summary'
-            onClick={() => setSelectedSession(session)}
+          <span
+            className={`text-sm tabular-nums whitespace-nowrap ${
+              isOngoing ? 'text-emerald-600 font-medium' : 'text-gray-600'
+            }`}
           >
-            <IoEye className='text-[18px]' />
-          </Button>
-          <Tooltip
-            id='view_leave_button'
-            opacity={'100'}
-            className='z-[15] !bg-gray-900 !text-white text-xs !px-3 !py-1.5 !rounded-lg'
-            place='left'
-          />
+            {isOngoing ? 'Now' : renderFormateTime(session.punch_out_time!)}
+          </span>
         </div>
+
+        {/* Hours */}
+        <div
+          className='flex items-baseline gap-2 min-w-[150px] justify-end'
+          data-tooltip-id={tooltipId}
+          data-tooltip-content={`Gross ${grossHours} · Break ${breakHours}`}
+        >
+          <span className='text-sm font-semibold tabular-nums text-gray-900'>
+            {effectiveHours}
+          </span>
+          <span className='text-xs text-gray-400'>{breakHours} break</span>
+        </div>
+
+        <Button
+          type='button'
+          className='text-gray-400 hover:text-gray-700 hover:bg-gray-100 p-1.5 rounded-lg transition-colors'
+          data-tooltip-id={tooltipId}
+          data-tooltip-content='View details'
+          onClick={() => setSelectedSession(session)}
+        >
+          <IoEye className='text-[18px]' />
+        </Button>
+
+        <Tooltip
+          id={tooltipId}
+          opacity={'100'}
+          className='z-[15] !bg-gray-900 !text-white text-xs !px-3 !py-1.5 !rounded-lg'
+        />
       </div>
 
       <ShowAttendanceSessionModal
