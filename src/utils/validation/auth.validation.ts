@@ -28,7 +28,7 @@ export const ValidateSignInForm = ({
    const password = value?.password?.trim();
 
    if (!email) {
-      errors.email = ERROR_MESSAGES.PLEASE_ENTER_VALID_PHONE_NUMBER;
+      errors.email = ERROR_MESSAGES.PLEASE_ENTER_VALID_EMAIL;
       isValid = false;
    }
 

@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
-
 import { FaStarOfLife } from 'react-icons/fa';
 
 import {
    SignUpFormStepOneProps,
    SignUpFormStepTwoProps,
 } from '@/interface/Global.interface';
+import {
+   SignUpStepOneLogics,
+   SignUpStepTwoLogics,
+} from '@/modules/auth/pages/sign-up/sign-up.logic';
 
 import Button from '@/components/common/Button';
 import Input from '@/components/common/Input';
@@ -16,61 +18,19 @@ import {
    INDUSTRY_WE_SERVE_ARRAY,
 } from '@/utils/constants/global.constants';
 import { formateAndVerifyPhoneNumber } from '@/utils/helpers/commonHelpers';
-import {
-   ValidateStepOneOfSignUpForm,
-   ValidateStepTwoOfSignUpForm,
-} from '@/utils/validation/auth.validation';
 
-export function SignUpFormStepOne({
-   formData,
-   loading,
-   countryOptionsDataArray,
-   setFormData,
-   setCurrentPage,
-}: SignUpFormStepOneProps) {
-   const [errors, setErrors] = useState<Record<string, string> | null>(null);
+export function SignUpStepOne(props: SignUpFormStepOneProps) {
+   const { formData, loading, countryOptionsDataArray, setFormData } = props;
+   const { errors, handelInputFieldChange, handleMoveToNextPage } =
+      SignUpStepOneLogics(props);
 
-   const handelInputFieldChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-      const { name, value } = e.target;
-      setFormData((prev) => ({ ...prev, [name]: value }));
-   };
-
-   const handleMoveToNextPage = (e: React.FormEvent<HTMLFormElement>) => {
-      e.preventDefault();
-      const { isValid, errors } = ValidateStepOneOfSignUpForm({
-         value: formData,
-      });
-
-      if (!isValid) {
-         setErrors(errors);
-         return;
-      } else {
-         setErrors(null);
-      }
-
-      setCurrentPage(2);
-   };
-
-   useEffect(() => {
-      setFormData((prev) => ({
-         ...prev,
-         portalUrl: formData.organizationName
-            ?.toLocaleLowerCase()
-            .replace(/[^a-z0-9\s-]/g, '')
-            .replace(/\s+/g, '-')
-            .replace(/-+/g, '-'),
-      }));
-   }, [formData.organizationName]);
    return (
-      <form
-         onSubmit={handleMoveToNextPage}
-         className='w-full flex items-center justify-center'
-      >
-         <div className='grid grid-cols-1 gap-y-5  w-full min-w-full px-5 transition-all duration-100 min-h-[340px]'>
+      <form onSubmit={handleMoveToNextPage} className='auth-form'>
+         <div className='grid grid-cols-1 gap-y-5'>
             <div className='w-full'>
                <Input
                   name='organizationName'
-                  className='border border-black/[.65] text-black'
+                  className='auth-field'
                   labelFieldName='Organization Name'
                   isRequiredField={true}
                   type='text'
@@ -84,7 +44,7 @@ export function SignUpFormStepOne({
             <div className='w-full'>
                <Input
                   name='primaryEmail'
-                  className='border border-black/[.65] text-black'
+                  className='auth-field'
                   labelFieldName='Primary Email'
                   isRequiredField={true}
                   value={formData.primaryEmail}
@@ -101,19 +61,19 @@ export function SignUpFormStepOne({
                   className='text-sm font-inter font-normal text-black/[.65] pb-2 inline-block'
                >
                   <span className='flex gap-1'>
-                     <span>Portal Url</span>
+                     <span>Portal URL</span>
                      <FaStarOfLife className='w-1.5 text-red-700' />
                   </span>
                </label>
                <div className='relative w-full flex items-stretch justify-start'>
-                  <div className='flex items-center justify-center border border-black/[.65] text-black w-fit bg-[#7FAB984D] rounded-l-lg text-[14px] px-5'>
+                  <div className='flex w-fit items-center justify-center rounded-l-lg border border-[var(--auth-line)] bg-gray-50 px-3.5 text-sm text-[var(--auth-muted)]'>
                      <span className='block text-nowrap text-ellipsis overflow-hidden max-w-[180px]'>
                         {formData.defaultPortalUrlSlug}
                      </span>
                   </div>
                   <Input
                      name='portalUrl'
-                     className='border border-black/[.65] border-l-0 rounded-l-none text-black w-full'
+                     className='auth-field auth-field--joined'
                      type='text'
                      value={formData?.portalUrl?.toLocaleLowerCase()}
                      onChange={(e) => handelInputFieldChange(e)}
@@ -130,7 +90,7 @@ export function SignUpFormStepOne({
                <Input
                   type='number'
                   name='contactNumber'
-                  className='border border-black/[.65] text-black rounded-lg rounded-l-none'
+                  className='auth-field rounded-l-none'
                   labelFieldName='Contact Number'
                   isRequiredField={true}
                   value={formateAndVerifyPhoneNumber(
@@ -163,10 +123,10 @@ export function SignUpFormStepOne({
             <div className='w-full'>
                <Button
                   type='submit'
-                  className='bg-[var(--them-green-color)] w-full text-base py-2 font-semibold rounded-lg transition-all'
+                  className='auth-submit mt-3'
                   disabled={loading}
                >
-                  <span>Next</span>
+                  <span>Continue</span>
                </Button>
             </div>
          </div>
@@ -174,68 +134,23 @@ export function SignUpFormStepOne({
    );
 }
 
-export function SignUpFormStepTwo({
-   formData,
-   loading,
-   setFormData,
-   handelSignUpSubmitForm,
-}: SignUpFormStepTwoProps) {
-   const [errors, setErrors] = useState<Record<string, string> | null>(null);
-
-   const handelInputFieldChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-      const { name, value } = e.target;
-      setFormData((prev) => ({ ...prev, [name]: value }));
-   };
-
-   const handelClickOnSearchDrop = (
-      data: string | object,
-      key: 'industry' | 'employeeCount'
-   ) => {
-      setFormData((prevData) => ({
-         ...prevData,
-         [key]: data,
-      }));
-   };
-
-   const handelClickOnTermsAccepted = () => {
-      setFormData((prevData) => ({
-         ...prevData,
-         termsAccepted: !prevData.termsAccepted,
-      }));
-   };
-
-   const handelFormSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-      e.preventDefault();
-      const { isValid, errors } = await ValidateStepTwoOfSignUpForm({
-         value: formData,
-      });
-
-      console.log(
-         '🚀 ~ file: utils.tsx:174 ~ handelFormSubmit ~ errors:',
-         errors,
-         isValid
-      );
-
-      if (!isValid) {
-         setErrors(errors);
-         return;
-      } else {
-         setErrors(null);
-      }
-
-      handelSignUpSubmitForm(e);
-   };
+export function SignUpStepTwo(props: SignUpFormStepTwoProps) {
+   const { formData, loading } = props;
+   const {
+      errors,
+      handelInputFieldChange,
+      handelClickOnSearchDrop,
+      handelClickOnTermsAccepted,
+      handelFormSubmit,
+   } = SignUpStepTwoLogics(props);
 
    return (
-      <form
-         onSubmit={handelFormSubmit}
-         className='w-full flex items-center justify-center'
-      >
-         <div className='flex flex-col gap-y-5 justify-between w-full min-w-full px-5 transition-all duration-100 min-h-[340px]'>
+      <form onSubmit={handelFormSubmit} className='auth-form'>
+         <div className='grid grid-cols-1 gap-y-5'>
             <div className='w-full'>
                <Input
                   name='websiteUrl'
-                  className='border border-black/[.65] text-black'
+                  className='auth-field'
                   labelFieldName='Website URL'
                   type='text'
                   value={formData?.websiteUrl}
@@ -299,22 +214,22 @@ export function SignUpFormStepTwo({
                      }
                   />
                </div>
-               {!!errors?.employeeCount && formData?.termsAccepted && (
+               {!!errors?.termsAccepted && !formData.termsAccepted && (
                   <span className='text-rose-600  text-xs  mt-1.5 block px-1.5 font-inter'>
-                     This field is required.
+                     Please accept the terms and conditions.
                   </span>
                )}
             </div>
             <div className='w-full'>
                <Button
                   type='submit'
-                  className='bg-[var(--them-green-color)] w-full text-base py-2 font-semibold rounded-lg transition-all disabled:opacity-75 disabled:cursor-not-allowed'
+                  className='auth-submit mt-3'
                   disabled={loading}
                >
                   {loading ? (
-                     <Loader loaderText='Submitting...' />
+                     <Loader loaderText='Creating account…' />
                   ) : (
-                     <span>Submit</span>
+                     <span>Create account</span>
                   )}
                </Button>
             </div>

@@ -16,6 +16,12 @@ import {
 } from '@/interface/Attendance.inteeface';
 import { OrgLocationConfigCoordinates } from '@/interface/OrganizationSettings.interface';
 import AttendanceHeader from '@/modules/Attendance/AttendanceHeader';
+import {
+  AttendanceEmptyState,
+  AttendanceErrorState,
+  AttendanceListSkeleton,
+} from '@/modules/Attendance/AttendanceListStates';
+import AttendanceTimeline from '@/modules/Attendance/AttendanceTimeline';
 
 import { useDebounce } from '@/hooks/useDebounce';
 
@@ -27,8 +33,6 @@ import {
   multiplePostApi,
 } from '@/utils/api/multipleAPI';
 import { GetEndpointBasedType } from '@/utils/helpers/commonHelpers';
-
-import AttendanceSessionRow from '../AttendanceSessionCard';
 
 function ManageSelfAttendance() {
   const useEffectRef = useRef(false);
@@ -57,6 +61,9 @@ function ManageSelfAttendance() {
   const [attendanceData, setAttendanceData] = useState<
     AttendanceSessionInterface[]
   >([]);
+  const [listStatus, setListStatus] = useState<'loading' | 'ready' | 'error'>(
+    'loading'
+  );
 
   const handelPunchInOutBreaksWithDebounce = useDebounce(
     async (
@@ -127,7 +134,9 @@ function ManageSelfAttendance() {
     const res = response[0];
     if (res?.success) {
       setAttendanceData(res?.data || []);
+      setListStatus('ready');
     } else {
+      setListStatus('error');
       handelNotification(res, 'top-right');
     }
   }, 100);
@@ -165,6 +174,12 @@ function ManageSelfAttendance() {
     setShowConfirmModal(true);
   };
 
+  const handleRetry = () => {
+    setListStatus('loading');
+    fetchStatusWithDebounce();
+    fetchMonthlyAttendanceWithDebounce();
+  };
+
   const handelOnClose = () => {
     setShowConfirmModal(false);
     setModelType(null);
@@ -175,6 +190,31 @@ function ManageSelfAttendance() {
     fetchStatusWithDebounce();
     fetchMonthlyAttendanceWithDebounce();
   }, []);
+
+  const renderAttendanceList = () => {
+    // Rows already on screen stay there if a later refresh fails
+    if (attendanceData.length > 0) {
+      return (
+        <AttendanceTimeline
+          sessions={attendanceData}
+          defaultDateFormate={
+            GlobalStateProvider?.organization?.organization_settings
+              ?.default_dateformat
+          }
+        />
+      );
+    }
+    if (listStatus === 'loading') return <AttendanceListSkeleton />;
+    if (listStatus === 'error')
+      return <AttendanceErrorState onRetry={handleRetry} />;
+    return (
+      <AttendanceEmptyState
+        isPunchedIn={attendanceState.isPunchedIn}
+        onPunchIn={() => handlePunchIn('punchIn')}
+      />
+    );
+  };
+
   return (
     <>
       <div className='w-full h-full flex flex-col items-start justify-start'>
@@ -205,16 +245,7 @@ function ManageSelfAttendance() {
           </Button>
         </div>
         <div className='w-full h-full max-h-[calc(100vh-400px)] overflow-auto flex flex-col gap-3 pt-4 pb-3 px-3'>
-          {attendanceData?.map((session) => (
-            <AttendanceSessionRow
-              key={session.id}
-              session={session}
-              defaultDateFormate={
-                GlobalStateProvider?.organization?.organization_settings
-                  ?.default_dateformat
-              }
-            />
-          ))}
+          {renderAttendanceList()}
         </div>
       </div>
 
