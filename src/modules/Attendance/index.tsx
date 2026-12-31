@@ -39,16 +39,16 @@ function AttendanceModule() {
       },
 
       {
-         name: 'Leaves Manager',
-         label: 'leaves-manager',
-         link: `/${organization}/leaves`,
+         name: 'Attendance',
+         label: 'attendance',
+         link: `/${organization}/attendance`,
       },
       ...(tabType && LEAVE_MODULE_TAB_TYPE.includes(tabType)
          ? [
               {
                  name: tabType,
-                 label: `leaves-manager-${tabType?.toLocaleLowerCase()}`,
-                 link: `/${organization}/leaves?tab=${tabType}`,
+                 label: `attendance-${tabType?.toLocaleLowerCase()}`,
+                 link: `/${organization}/attendance?tab=${tabType}`,
               },
            ]
          : []),
@@ -116,7 +116,7 @@ function AttendanceModule() {
                      </div>
                   </div>
                </div>
-               <div className='py-4 grow'>
+               <div className='grow min-h-0 overflow-auto rounded-b-xl'>
                   {getLeaveModuleOnTabType(tabType)}
                </div>
             </div>

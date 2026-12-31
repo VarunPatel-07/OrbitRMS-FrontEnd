@@ -1,3 +1,5 @@
+import { LuBan, LuCheck, LuClock, LuX } from 'react-icons/lu';
+
 import { MetaDataInterface } from '@/interface/ComponentProps.interface';
 import { AddEditLeavesTypesInterface } from '@/interface/OrganizationSettings.interface';
 
@@ -289,31 +291,23 @@ export const LEAVE_MODULE_TAB_TYPE_OBJECT = {
 export const LEAVE_STATUS_CONFIG = {
   pending: {
     label: 'Pending',
-    bg: 'bg-amber-50',
-    text: 'text-amber-700',
-    border: 'border-amber-200',
-    dot: 'bg-amber-400',
+    className: 'bg-[#fff3d6] text-[#7a4b00]',
+    icon: LuClock,
   },
   approved: {
     label: 'Approved',
-    bg: 'bg-emerald-50',
-    text: 'text-emerald-700',
-    border: 'border-emerald-200',
-    dot: 'bg-emerald-400',
+    className: 'bg-[#dff5e7] text-[#0d5c33]',
+    icon: LuCheck,
   },
   rejected: {
     label: 'Rejected',
-    bg: 'bg-red-50',
-    text: 'text-red-700',
-    border: 'border-red-200',
-    dot: 'bg-red-400',
+    className: 'bg-[#fde4e4] text-[#9b1c1c]',
+    icon: LuX,
   },
   cancelled: {
     label: 'Cancelled',
-    bg: 'bg-gray-50',
-    text: 'text-gray-700',
-    border: 'border-gray-200',
-    dot: 'bg-gray-400',
+    className: 'bg-[#e9ecf1] text-[#3f4a5c]',
+    icon: LuBan,
   },
 };
 

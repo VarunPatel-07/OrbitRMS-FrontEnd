@@ -7,7 +7,7 @@ import { Editor } from '@tiptap/react';
 import { OPTION_TYPE } from '@/utils/constants/filterOperators.constants';
 import { countryObject } from '@/utils/helpers/countryData';
 
-import { AttendanceSessionInterface } from './Attendance.inteeface';
+import { AttendanceDayInterface } from './Attendance.inteeface';
 import { AddEditPostFormdataInterface } from './Dashboard.interface';
 import {
    AddEditLeavesTypesInterface,
@@ -482,7 +482,7 @@ export interface ResetPasswordLinkModalInterface {
 }
 
 export interface ShowAttendanceSessionModalInterface {
-   session: AttendanceSessionInterface | null;
+   day: AttendanceDayInterface | null;
    handleCancel: () => void;
 }
 

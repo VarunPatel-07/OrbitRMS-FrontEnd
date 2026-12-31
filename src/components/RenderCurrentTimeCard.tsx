@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react';
 
-import { formateDate } from '@/utils/helpers/commonHelpers';
-
 export default function RenderCurrentTimeCard() {
    const [currentTime, setCurrentTime] = useState(new Date());
 
@@ -13,34 +11,24 @@ export default function RenderCurrentTimeCard() {
       return () => clearInterval(interval);
    }, []);
 
-   const hours = currentTime.getHours();
-   const minutes =
-      currentTime.getMinutes() < 10
-         ? `0${currentTime.getMinutes()}`
-         : currentTime.getMinutes();
-   const seconds = currentTime.getSeconds();
-   const amPm = hours >= 12 ? 'PM' : 'AM';
-
-   const formattedTime = `${hours}:${minutes}:${seconds} ${amPm}`;
-   const formattedDay = currentTime.toLocaleDateString(undefined, {
-      weekday: 'long',
+   const formattedTime = currentTime.toLocaleTimeString([], {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: true,
    });
-   return (
-      <div className='w-full h-full flex flex-col items-start justify-between gap-3'>
-         <div className='text-black font-normal text-base w-full'>
-            <span>
-               {formattedDay},
-               <span className='pl-1.5 font-bold'>
-                  {formateDate(
-                     currentTime?.toISOString().replace('Z', ''),
-                     'DD-MMM-Y',
-                     false
-                  )}
-               </span>
-            </span>
-         </div>
+   const formattedDate = currentTime.toLocaleDateString(undefined, {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'short',
+   });
 
-         <span className='text-black font-bold text-xl'>{formattedTime}</span>
+   return (
+      <div className='text-right'>
+         <p className='text-base font-semibold tabular-nums text-gray-900'>
+            {formattedTime}
+         </p>
+         <p className='text-sm text-gray-700'>{formattedDate}</p>
       </div>
    );
 }

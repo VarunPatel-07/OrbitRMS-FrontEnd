@@ -211,11 +211,11 @@ function FilterInput({
     if (useEffectRef.current) return;
     useEffectRef.current = true;
     if (urlDecodedFilterQuery) {
-      const modelValueArray: ModuleValueInterface[] = [];
-
       const filteredFieldArray: FilterObjectInterface[] = [];
 
       urlDecodedFilterQuery?.forEach((arrayItem) => {
+        const modelValueArray: ModuleValueInterface[] = [];
+
         modelValueArray.push({
           label: arrayItem?.field_name,
           value: convertToTitleCase(arrayItem?.field_name),

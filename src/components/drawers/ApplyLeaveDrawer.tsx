@@ -1,8 +1,6 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import React, { useEffect, useState } from 'react';
 
-import { FaStarOfLife } from 'react-icons/fa';
-import { IoClose, IoInformationCircleOutline } from 'react-icons/io5';
+import { IoClose } from 'react-icons/io5';
 
 import { SelectedFileArrayObjInterface } from '@/interface/Global.interface';
 import { LeaveEmployeeData } from '@/interface/LeavesModule.interface';
@@ -10,18 +8,16 @@ import {
   ApplyLeaveForm,
   ApplyLeaveModalProps,
 } from '@/interface/OrganizationSettings.interface';
+import LeaveBalancePanel from '@/modules/leaves/components/LeaveBalancePanel';
+import LeaveDateFields from '@/modules/leaves/components/LeaveDateFields';
+import LeaveTypeField from '@/modules/leaves/components/LeaveTypeField';
+import { formatDays } from '@/modules/leaves/leaves.utils';
 
 import Button from '@/components/common/Button';
-import CommonDatePicker from '@/components/common/CommonDatePicker';
 import MultipleDragAndDropFileUploader from '@/components/common/dragDropUploader/MultipleFileUploader/MultipleDragDropFileUploader';
 import Loader from '@/components/common/Loader';
-import SearchDrop from '@/components/common/SearchDrop';
 import TextArea from '@/components/common/TextArea';
-import {
-  CalculateNumberOfDays,
-  getMaxEndDate,
-} from '@/utils/helpers/commonHelpers';
-import { LeavesHalfToggleButton } from '@/utils/helpers/helpers';
+import { CalculateNumberOfDays } from '@/utils/helpers/commonHelpers';
 import { LeaveFormValidation } from '@/utils/validation/leaves.validation';
 
 import CommonDrawerContainer from '../common/CommonDrawerContainer';
@@ -117,12 +113,6 @@ function ApplyLeaveDrawer({
     setFormData((prev) => ({ ...prev, [name]: type }));
   };
 
-  const handleSelectLeaveType = (val: string | object) => {
-    if (typeof val === 'object' && val !== null) {
-      setFormData((prev) => ({ ...prev, leave_type: val as any }));
-    }
-  };
-
   const handleSave = () => {
     const { isValid, errors } = LeaveFormValidation({ values: formData });
 
@@ -176,6 +166,31 @@ function ApplyLeaveDrawer({
     );
   };
 
+  const totalDays = CalculateNumberOfDays({
+    startDate: formData.start_date,
+    startHalf: formData.start_half,
+    endDate: formData.end_date,
+    endHalf: formData.end_half,
+  });
+  // Dates can be picked before the leave type, so check them against its balance
+  const exceedsBalance =
+    !isEditMode &&
+    !!formData.leave_type &&
+    formData.leave_type.available_leaves > 0 &&
+    totalDays > formData.leave_type.available_leaves;
+
+  const hasWrongOrder =
+    !!formData.start_date && !!formData.end_date && totalDays <= 0;
+
+  const getLeaveTypeError = () => {
+    if (exceedsBalance)
+      return `These dates need ${formatDays(totalDays)}, but you have only ${formData.leave_type?.available_leaves} left. Change the dates or the leave type.`;
+    if (formData.leave_type?.available_leaves === 0)
+      return `No ${formData.leave_type.leave_name} left. Choose another leave type.`;
+    return formData.leave_type ? undefined : errors?.leave_type;
+  };
+  const leaveTypeError = getLeaveTypeError();
+
   return (
     <CommonDrawerContainer
       show={showModal}
@@ -183,15 +198,15 @@ function ApplyLeaveDrawer({
       closeOnOutsideClick
       direction='RIGHT'
       className='h-full flex flex-col relative'
-      maxWidth='550px'
+      maxWidth='820px'
       minWidth='500px'
     >
-      <div className='flex justify-between items-center px-8 py-5 border-b border-gray-100'>
+      <div className='flex justify-between items-center px-8 py-5 border-b border-gray-200'>
         <div>
-          <h2 className='text-[1.35rem] font-bold tracking-tight text-gray-900'>
+          <h2 className='text-xl font-bold tracking-tight text-gray-900'>
             {isEditMode ? 'Edit Leave' : 'Apply Leave'}
           </h2>
-          <p className='text-xs text-gray-400 mt-0.5 font-medium'>
+          <p className='text-xs text-gray-600 mt-0.5 font-medium'>
             {isEditMode
               ? 'Update the details below to modify your request'
               : 'Fill in the details below to submit your request'}
@@ -202,249 +217,104 @@ function ApplyLeaveDrawer({
           type='button'
           onClick={handleClose}
           disabled={loading}
-          className='p-1.5 rounded-lg text-black border border-gray-300  hover:bg-gray-300 transition-colors'
+          className='p-1.5 rounded-md text-lg text-[#15233b] border border-[#c8d0de] bg-white hover:bg-[#f3f5f9] transition-colors'
         >
           <IoClose />
         </Button>
       </div>
 
-      <div className='flex-1 overflow-y-auto px-8 py-6 space-y-7 hide-scrollbar'>
-        <div className='w-full'>
-          <SearchDrop
-            emptyDataMessage=''
-            position='bottom'
-            searchKey='leave_code'
-            labelFieldName='Leave Type'
-            placeHolderName='Select Leave Type'
-            options={leaveTypes}
-            selectedValue={formData.leave_type?.leave_code}
-            onSelectValBtn={(val) => handleSelectLeaveType(val)}
-            isRequiredField
-            showError={!!errors?.leave_type}
-            errorMessage={errors?.leave_type}
+      <div className='flex min-h-0 flex-1'>
+        <div className='min-w-0 flex-1 overflow-y-auto px-8 py-6 space-y-6 hide-scrollbar [&_label]:font-medium [&_label]:!text-[#15233b]'>
+          <LeaveDateFields
+            values={formData}
+            totalDays={totalDays}
+            hasError={!!(errors?.start_date || errors?.end_date)}
             disabled={loading}
+            onDateChange={handleRangeChange}
+            onHalfChange={handelClickOnStartEndHalf}
           />
-        </div>
-        {formData.leave_type?.available_leaves === 0 && (
-          <span className='text-rose-500 font-normal text-sm !mt-1.5 pl-0.5 block'>
-            No Sufficient leaves form the leave type
-            <span className='pl-1 font-bold'>
-              {formData?.leave_type?.leave_code}
-            </span>
-          </span>
-        )}
 
-        {/* Divider label */}
-        <div className='flex items-center gap-3'>
-          <span className='text-[11px] font-semibold uppercase tracking-widest text-gray-400'>
-            Duration
-          </span>
-          <div className='flex-1 h-px bg-gray-100' />
-        </div>
+          <LeaveTypeField
+            leaveTypes={leaveTypes}
+            selected={formData.leave_type}
+            onSelect={(leave_type) =>
+              setFormData((prev) => ({ ...prev, leave_type }))
+            }
+            disabled={loading}
+            errorMessage={leaveTypeError}
+          />
 
-        {/* Start Date Row */}
-        <div className='space-y-2'>
-          <label className='text-sm font-inter font-normal text-black/65 flex gap-1'>
-            <span>Start Date</span>
-            <span className='flex gap-1'>
-              <FaStarOfLife className='w-1.5 text-red-700' />
-            </span>
-          </label>
-          <div className='flex items-stretch gap-3'>
-            <div className='flex-1'>
-              <CommonDatePicker
-                selectedValue={
-                  formData?.start_date ? new Date(formData.start_date) : null
-                }
-                name='start_date_picker'
-                selectsStart
-                datePickerPosition='top'
-                onChange={(date) => handleRangeChange(date, 'start_date')}
-                startDate={
-                  formData?.start_date ? new Date(formData.start_date) : null
-                }
-                endDate={
-                  formData?.end_date ? new Date(formData.end_date) : null
-                }
-                disabled={
-                  loading ||
-                  !formData.leave_type?.leave_code ||
-                  formData.leave_type?.available_leaves === 0
-                }
+          {/* Description */}
+          <TextArea
+            name='description'
+            rows={3}
+            isRequiredField
+            labelFieldName='Reason'
+            value={formData.description}
+            onChange={handleChange}
+            disabled={loading}
+            showError={!!errors?.description}
+            errorMessage={errors?.description}
+          />
+
+          {/* Attachment */}
+          <div>
+            <p className='text-sm font-medium text-[#15233b] pb-2 inline-block'>
+              Supporting documents (optional)
+            </p>
+            <div className='transition-colors duration-150'>
+              <MultipleDragAndDropFileUploader
+                name='general_info.organization_profile_picture'
+                type='file'
+                RequiredFileTypeArray={[
+                  'application/pdf',
+                  'application/msword',
+                  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                ]}
+                showDropFileScreenInFullScreen={true}
+                cropShape='rect'
+                maxCropHeight={350}
+                maxCropWidth={350}
+                handelUploadImage={handelUploadImage}
+                maxSize={100 * 1024 * 1024}
+                enableCropping={false}
+                disabled={loading}
               />
             </div>
-            <LeavesHalfToggleButton
-              value={formData.start_half}
-              name='start_half'
-              onSelect={handelClickOnStartEndHalf}
-              disabled={
-                loading ||
-                !formData.leave_type?.leave_code ||
-                formData?.leave_type?.available_leaves === 0
-              }
-            />
-          </div>
-        </div>
-
-        {/* End Date Row */}
-        <div className='space-y-2'>
-          <label className='text-sm font-inter font-normal text-black/65 flex gap-1'>
-            <span>End Date</span>
-            <span className='flex gap-1'>
-              <FaStarOfLife className='w-1.5 text-red-700' />
-            </span>
-          </label>
-          <div className='flex items-stretch gap-3'>
-            <div className='flex-1'>
-              <CommonDatePicker
-                name='end_date_picker'
-                selectedValue={
-                  formData?.end_date ? new Date(formData.end_date) : null
-                }
-                onChange={(date) => handleRangeChange(date, 'end_date')}
-                minDate={
-                  formData?.start_date
-                    ? new Date(formData.start_date)
-                    : undefined
-                }
-                datePickerPosition='bottom'
-                maxDate={getMaxEndDate(
-                  formData.start_date,
-                  formData?.leave_type?.available_leaves || 0
-                )}
-                disabled={
-                  loading ||
-                  !formData.leave_type?.leave_code ||
-                  formData.leave_type?.available_leaves === 0
-                }
-                selectsEnd
-                startDate={
-                  formData?.start_date ? new Date(formData.start_date) : null
-                }
-                endDate={
-                  formData?.end_date ? new Date(formData.end_date) : null
-                }
-              />
-            </div>
-            <LeavesHalfToggleButton
-              value={formData.end_half}
-              name='end_half'
-              onSelect={handelClickOnStartEndHalf}
-              disabled={
-                loading ||
-                !formData.leave_type?.leave_code ||
-                formData?.leave_type?.available_leaves === 0
-              }
-            />
-          </div>
-        </div>
-        <span className='text-black/70 !mt-2 text-sm font-normal block'>
-          Leave request for
-          <span className='px-1 font-bold'>
-            {CalculateNumberOfDays({
-              startDate: formData?.start_date,
-              startHalf: formData?.start_half,
-              endDate: formData.end_date,
-              endHalf: formData?.end_half,
-            })}
-          </span>
-          days
-        </span>
-        {(errors?.start_date ||
-          errors?.start_half ||
-          errors?.end_date ||
-          errors?.end_half) && (
-          <div className='flex items-start gap-3 bg-red-50 border border-red-200 rounded-xl px-4 py-3'>
-            <IoInformationCircleOutline className='text-red-500 text-lg mt-0.5 flex-shrink-0' />
-            <p className='text-sm text-red-700 font-medium'>
-              Invalid date or half-day selection. Please review your selection.
+            <p className='text-[11px] text-gray-600 mt-1.5'>
+              Accepted: PDF, DOC, DOCX — Max 100MB
             </p>
           </div>
-        )}
 
-        {/* Divider label */}
-        <div className='flex items-center gap-3'>
-          <span className='text-[11px] font-semibold uppercase tracking-widest text-gray-400'>
-            Details
-          </span>
-          <div className='flex-1 h-px bg-gray-100' />
-        </div>
-
-        {/* Description */}
-        <TextArea
-          name='description'
-          isRequiredField
-          labelFieldName='Reason'
-          value={formData.description}
-          onChange={handleChange}
-          disabled={
-            loading ||
-            !formData.leave_type?.leave_code ||
-            formData?.leave_type?.available_leaves === 0
-          }
-          showError={!!errors?.description}
-          errorMessage={errors?.description}
-        />
-
-        {/* Attachment */}
-        <div>
-          <p className='text-sm font-inter font-normal text-black/65 pb-2 inline-block'>
-            Supporting Documents ( If Any )
-          </p>
-          <div className='transition-colors duration-150'>
-            <MultipleDragAndDropFileUploader
-              name='general_info.organization_profile_picture'
-              type='file'
-              RequiredFileTypeArray={[
-                'application/pdf',
-                'application/msword',
-                'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-              ]}
-              showDropFileScreenInFullScreen={true}
-              cropShape='rect'
-              maxCropHeight={350}
-              maxCropWidth={350}
-              handelUploadImage={handelUploadImage}
-              maxSize={100 * 1024 * 1024}
-              enableCropping={false}
-              disabled={
-                loading ||
-                !formData.leave_type?.leave_code ||
-                formData?.leave_type?.available_leaves === 0
-              }
+          {/* Select Notify To Employee */}
+          <div className='w-full'>
+            <MultiSelectSearchDrop
+              emptyDataMessage='No Reporting Manager Found'
+              position='top'
+              searchKey='full_name'
+              options={employeesData}
+              labelFieldName='Notify To'
+              selectedValue={formData.reporting_to_employee}
+              onSelectValBtn={handleSelectValButton}
+              disabled={loading}
+              CustomElement={({ data }) => renderEmployeeProfile(data)}
             />
           </div>
-          <p className='text-[11px] text-gray-400 mt-1.5'>
-            Accepted: PDF, DOC, DOCX — Max 100MB
-          </p>
         </div>
 
-        {/* Select Notify To Employee */}
-        <div className='w-full'>
-          <MultiSelectSearchDrop
-            emptyDataMessage='No Reporting Manager Found'
-            position='top'
-            searchKey='full_name'
-            options={employeesData}
-            labelFieldName='Notify To'
-            selectedValue={formData.reporting_to_employee}
-            onSelectValBtn={handleSelectValButton}
-            disabled={
-              loading ||
-              !formData.leave_type?.leave_code ||
-              formData?.leave_type?.available_leaves === 0
-            }
-            CustomElement={({ data }) => renderEmployeeProfile(data)}
-          />
-        </div>
+        <LeaveBalancePanel
+          leaveTypes={leaveTypes}
+          selected={formData.leave_type}
+          emptyMessage='No leave types are set up for you yet.'
+        />
       </div>
 
-      <div className='px-8 py-5 border-t border-gray-100 bg-gray-50/60 flex gap-3'>
+      <div className='px-8 py-4 border-t border-gray-200 bg-white flex justify-end gap-3'>
         <Button
           type='button'
           onClick={handleClose}
           disabled={loading}
-          className='flex-1 border border-black/45 text-gray-600 bg-white hover:bg-gray-50 rounded-xl py-2.5 text-sm font-semibold transition-all duration-150 shadow-sm'
+          className='min-w-[130px] px-5 border border-[#c8d0de] bg-white text-[#15233b] hover:bg-[#f3f5f9] rounded-md py-2.5 text-sm font-semibold transition-colors duration-150'
         >
           Cancel
         </Button>
@@ -452,11 +322,13 @@ function ApplyLeaveDrawer({
           type='button'
           onClick={handleSave}
           disabled={
+            exceedsBalance ||
+            hasWrongOrder ||
             formData?.leave_type?.available_leaves === 0 ||
             !formData.leave_type?.leave_code ||
             loading
           }
-          className='flex-1 rounded-xl py-2.5 text-sm font-semibold text-white transition-all duration-150 shadow-md disabled:opacity-50 disabled:cursor-not-allowed'
+          className='min-w-[150px] px-5 rounded-md py-2.5 text-sm font-semibold text-white transition-opacity duration-150 disabled:opacity-50 disabled:cursor-not-allowed'
           style={{
             background: loading ? '#9ca3af' : 'var(--them-green-color)',
           }}

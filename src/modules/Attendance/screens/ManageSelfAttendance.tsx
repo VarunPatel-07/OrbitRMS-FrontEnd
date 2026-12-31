@@ -1,31 +1,34 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 
-import { RiArrowLeftSLine, RiArrowRightSLine } from 'react-icons/ri';
-
-import {
-  GlobalStateContext,
-  GlobalStateContextApiProps,
-} from '@/contexts/globalState/GlobalStateContectApi';
 import {
   NotificationContext,
   NotificationContextApiProps,
 } from '@/contexts/notification/NotificationContextApi';
 import {
-  AttendanceSessionInterface,
+  AttendanceMonthInterface,
   AttendanceStateInterface,
 } from '@/interface/Attendance.inteeface';
 import { OrgLocationConfigCoordinates } from '@/interface/OrganizationSettings.interface';
+import {
+  AttendanceMonth,
+  formatMonth,
+  getDefaultWeekIndex,
+  getMonthKey,
+  isSameMonth,
+  parseDayDate,
+  shiftMonth,
+} from '@/modules/Attendance/attendance.utils';
 import AttendanceHeader from '@/modules/Attendance/AttendanceHeader';
 import {
   AttendanceEmptyState,
   AttendanceErrorState,
   AttendanceListSkeleton,
 } from '@/modules/Attendance/AttendanceListStates';
-import AttendanceTimeline from '@/modules/Attendance/AttendanceTimeline';
+import AttendanceMonthBar from '@/modules/Attendance/AttendanceMonthBar';
+import AttendanceTable from '@/modules/Attendance/AttendanceTable';
 
 import { useDebounce } from '@/hooks/useDebounce';
 
-import Button from '@/components/common/Button';
 import ConfirmModal from '@/components/modals/ConfirmModal';
 import {
   endpointObject,
@@ -40,10 +43,6 @@ function ManageSelfAttendance() {
     NotificationContext
   ) as NotificationContextApiProps;
 
-  const { GlobalStateProvider } = useContext(
-    GlobalStateContext
-  ) as GlobalStateContextApiProps;
-
   const [modelType, setModelType] = useState<
     'punchIn' | 'punchOut' | 'startBreak' | 'endBreak' | null
   >(null);
@@ -55,12 +54,26 @@ function ManageSelfAttendance() {
       totalBreakHours: 0,
       punchOutTime: '',
     });
+  const [isStatusLoading, setIsStatusLoading] = useState<boolean>(true);
+  // Redraws the live totals once a minute
+  const [, setMinuteTick] = useState(0);
   const [showConfirmModal, setShowConfirmModal] = useState<boolean>(false);
   const [isPunchInOutBreakLoading, setIsPunchInOutBreakLoading] =
     useState<boolean>(false);
-  const [attendanceData, setAttendanceData] = useState<
-    AttendanceSessionInterface[]
-  >([]);
+  // Months already fetched. Going back to one of them needs no request.
+  const [monthsData, setMonthsData] = useState<
+    Record<string, AttendanceMonthInterface>
+  >({});
+  const [todayKey, setTodayKey] = useState<string | null>(null);
+  // null until the user picks a month: the API then answers with the current one
+  const [selectedMonth, setSelectedMonth] = useState<AttendanceMonth | null>(
+    null
+  );
+  // null shows the default week of the month
+  const [selectedWeekIndex, setSelectedWeekIndex] = useState<number | null>(
+    null
+  );
+  const latestRequestRef = useRef(0);
   const [listStatus, setListStatus] = useState<'loading' | 'ready' | 'error'>(
     'loading'
   );
@@ -85,7 +98,8 @@ function ManageSelfAttendance() {
       if (res?.success) {
         setShowConfirmModal(false);
         fetchStatusWithDebounce();
-        fetchMonthlyAttendanceWithDebounce();
+        // A punch only changes the current month
+        fetchMonthlyAttendanceWithDebounce(null);
       }
     },
     100
@@ -101,6 +115,7 @@ function ManageSelfAttendance() {
 
     const response = await multipleFetchApi(endPointObj);
     const res = response[0];
+    setIsStatusLoading(false);
     if (res?.success) {
       if (res?.data?.current_session) {
         setAttendanceState({
@@ -122,24 +137,37 @@ function ManageSelfAttendance() {
     }
   }, 100);
 
-  const fetchMonthlyAttendanceWithDebounce = useDebounce(async () => {
-    const endPointObj: endpointObject[] = [
-      {
-        endPoint: `attendance/session/punch-in-out/fetch`,
-        protected: true,
-      },
-    ];
+  const fetchMonthlyAttendanceWithDebounce = useDebounce(
+    async (period: AttendanceMonth | null) => {
+      const requestId = ++latestRequestRef.current;
+      const query = period ? `?month=${period.month}&year=${period.year}` : '';
+      const endPointObj: endpointObject[] = [
+        {
+          endPoint: `attendance/session/punch-in-out/fetch${query}`,
+          protected: true,
+        },
+      ];
 
-    const response = await multipleFetchApi(endPointObj);
-    const res = response[0];
-    if (res?.success) {
-      setAttendanceData(res?.data || []);
-      setListStatus('ready');
-    } else {
-      setListStatus('error');
-      handelNotification(res, 'top-right');
-    }
-  }, 100);
+      const response = await multipleFetchApi(endPointObj);
+      const res = response[0];
+
+      if (res?.success && res?.data) {
+        const data: AttendanceMonthInterface = res.data;
+        setMonthsData((months) => ({ ...months, [getMonthKey(data)]: data }));
+        setTodayKey(data.today);
+      }
+      // A newer month was requested while this one was loading
+      if (requestId !== latestRequestRef.current) return;
+
+      if (res?.success && res?.data) {
+        setListStatus('ready');
+      } else {
+        setListStatus('error');
+        handelNotification(res, 'top-right');
+      }
+    },
+    100
+  );
 
   const confirmPunchInOutBreaks = (
     type: 'punchIn' | 'punchOut' | 'startBreak' | 'endBreak'
@@ -174,10 +202,27 @@ function ManageSelfAttendance() {
     setShowConfirmModal(true);
   };
 
+  const handleMonthChange = (
+    period: AttendanceMonth,
+    weekIndex: number | null = null
+  ) => {
+    // Ignores the status of a request still running for another month
+    latestRequestRef.current += 1;
+    setSelectedMonth(period);
+    setSelectedWeekIndex(weekIndex);
+
+    if (monthsData[getMonthKey(period)]) {
+      setListStatus('ready');
+      return;
+    }
+    setListStatus('loading');
+    fetchMonthlyAttendanceWithDebounce(period);
+  };
+
   const handleRetry = () => {
     setListStatus('loading');
     fetchStatusWithDebounce();
-    fetchMonthlyAttendanceWithDebounce();
+    fetchMonthlyAttendanceWithDebounce(selectedMonth);
   };
 
   const handelOnClose = () => {
@@ -188,65 +233,91 @@ function ManageSelfAttendance() {
     if (useEffectRef.current) return;
     useEffectRef.current = true;
     fetchStatusWithDebounce();
-    fetchMonthlyAttendanceWithDebounce();
+    fetchMonthlyAttendanceWithDebounce(null);
   }, []);
 
+  useEffect(() => {
+    const interval = setInterval(
+      () => setMinuteTick((tick) => tick + 1),
+      60000
+    );
+    return () => clearInterval(interval);
+  }, []);
+
+  const today = todayKey ? parseDayDate(todayKey) : new Date();
+  const currentMonth = {
+    month: today.getMonth() + 1,
+    year: today.getFullYear(),
+  };
+  const shownMonth = selectedMonth ?? currentMonth;
+  const monthData = monthsData[getMonthKey(shownMonth)] ?? null;
+
+  const todayData =
+    monthsData[getMonthKey(currentMonth)]?.weeks
+      .flatMap(({ days }) => days)
+      .find(({ date }) => date === todayKey) ?? null;
+
   const renderAttendanceList = () => {
-    // Rows already on screen stay there if a later refresh fails
-    if (attendanceData.length > 0) {
-      return (
-        <AttendanceTimeline
-          sessions={attendanceData}
-          defaultDateFormate={
-            GlobalStateProvider?.organization?.organization_settings
-              ?.default_dateformat
-          }
-        />
-      );
+    // Loaded days stay on screen if a later refresh of the same month fails
+    if (!monthData) {
+      if (listStatus === 'error')
+        return <AttendanceErrorState onRetry={handleRetry} />;
+      return <AttendanceListSkeleton />;
     }
-    if (listStatus === 'loading') return <AttendanceListSkeleton />;
-    if (listStatus === 'error')
-      return <AttendanceErrorState onRetry={handleRetry} />;
+
+    const { weeks } = monthData;
+    const hasJoined = weeks.some(({ days }) =>
+      days.some(({ status }) => status !== 'not_joined')
+    );
+    if (!hasJoined)
+      return <AttendanceEmptyState monthLabel={formatMonth(shownMonth)} />;
+
+    const weekIndex =
+      selectedWeekIndex ?? getDefaultWeekIndex(weeks, monthData.today);
+    const isLastWeek = weekIndex === weeks.length - 1;
+
     return (
-      <AttendanceEmptyState
-        isPunchedIn={attendanceState.isPunchedIn}
-        onPunchIn={() => handlePunchIn('punchIn')}
+      <AttendanceTable
+        weeks={weeks}
+        weekIndex={weekIndex}
+        today={monthData.today}
+        onWeekChange={setSelectedWeekIndex}
+        onPrevious={() =>
+          weekIndex > 0
+            ? setSelectedWeekIndex(weekIndex - 1)
+            : handleMonthChange(shiftMonth(shownMonth, -1))
+        }
+        onNext={
+          isLastWeek && isSameMonth(shownMonth, currentMonth)
+            ? undefined
+            : () =>
+                isLastWeek
+                  ? handleMonthChange(shiftMonth(shownMonth, 1), 0)
+                  : setSelectedWeekIndex(weekIndex + 1)
+        }
       />
     );
   };
 
   return (
     <>
-      <div className='w-full h-full flex flex-col items-start justify-start'>
-        <div className='w-full px-3 pb-4'>
-          <AttendanceHeader
-            handlePunchIn={handlePunchIn}
-            attendanceState={attendanceState}
+      <div className='flex w-full flex-col gap-6 p-6'>
+        <AttendanceHeader
+          handlePunchIn={handlePunchIn}
+          attendanceState={attendanceState}
+          isStatusLoading={isStatusLoading}
+          todayData={todayData}
+        />
+        <section className='flex flex-col gap-3' aria-label='History'>
+          <AttendanceMonthBar
+            shownMonth={shownMonth}
+            currentMonth={currentMonth}
+            data={monthData}
+            onMonthChange={(period) => handleMonthChange(period)}
           />
-        </div>
-        <div className='w-full flex items-center justify-between px-4 py-2 bg-gray-100'>
-          <Button
-            type='button'
-            className='w-9 h-9 flex items-center justify-center border border-black/20 rounded-lg'
-          >
-            <RiArrowLeftSLine className='text-slate-900 text-2xl' />
-          </Button>
-          <div className='border border-black/20 px-5 py-2 rounded-md flex items-center justify-center bg-white'>
-            <span className='text-black font-semibold text-sm inline-block'>
-              April
-            </span>
-          </div>
-
-          <Button
-            type='button'
-            className='w-9 h-9 flex items-center justify-center border border-black/20 rounded-lg'
-          >
-            <RiArrowRightSLine className='text-slate-900 text-2xl' />
-          </Button>
-        </div>
-        <div className='w-full h-full max-h-[calc(100vh-400px)] overflow-auto flex flex-col gap-3 pt-4 pb-3 px-3'>
-          {renderAttendanceList()}
-        </div>
+          {/* As tall as the table, so the empty and error states don't shrink the page */}
+          <div className='min-h-[442px]'>{renderAttendanceList()}</div>
+        </section>
       </div>
 
       {modelType && (

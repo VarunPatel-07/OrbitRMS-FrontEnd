@@ -1,15 +1,15 @@
 import { FaRegFileLines } from 'react-icons/fa6';
-import { HiOutlineEye } from 'react-icons/hi';
 import { IoClose } from 'react-icons/io5';
 
 import {
   LeaveUploadedDocumentObject,
   ViewLeaveDataModalInterface,
 } from '@/interface/LeavesModule.interface';
+import EmployeeAvatar from '@/modules/leaves/components/EmployeeAvatar';
+import LeaveStatusBadge from '@/modules/leaves/components/LeaveStatusBadge';
+import { formatDays, formatWeekday } from '@/modules/leaves/leaves.utils';
 
 import Button from '@/components/common/Button';
-import EmployeeProfilePicture from '@/components/EmployeeProfilePicture';
-import { LEAVE_STATUS_CONFIG } from '@/utils/constants/global.constants';
 import { formateDate, formatIsoDate } from '@/utils/helpers/commonHelpers';
 import {
   FormateLeaveHalf,
@@ -18,6 +18,11 @@ import {
 } from '@/utils/helpers/helpers';
 
 import CommonDrawerContainer from '../common/CommonDrawerContainer';
+
+const DOCUMENT_ACTION_CLASS =
+  'shrink-0 rounded-md px-2 py-1 text-sm font-medium text-[#0b5cd6] transition-colors hover:bg-blue-50';
+const FOOTER_BUTTON_CLASS =
+  'h-11 whitespace-nowrap rounded-md px-5 text-sm font-semibold transition-[transform,background-color] duration-150 ease-out active:scale-[0.97]';
 
 function ViewLeaveDetailDrawer({
   leaveDetails,
@@ -48,11 +53,6 @@ function ViewLeaveDetailDrawer({
     }
   };
 
-  const status =
-    LEAVE_STATUS_CONFIG[
-      leaveDetails?.status as keyof typeof LEAVE_STATUS_CONFIG
-    ] || LEAVE_STATUS_CONFIG.pending;
-
   const createdBy = leaveDetails?.created_by
     ? JSON.parse(leaveDetails.created_by)
     : null;
@@ -60,7 +60,28 @@ function ViewLeaveDetailDrawer({
     ? JSON.parse(leaveDetails.updated_by)
     : null;
 
-  const reporting_manager = leaveDetails?.reporting_manager;
+  const employee =
+    'employee_info' in leaveDetails ? leaveDetails.employee_info : null;
+  const documents: LeaveUploadedDocumentObject[] = leaveDetails?.documents
+    ? JSON.parse(leaveDetails.documents)
+    : [];
+
+  const getAuditText = (
+    date: string | null,
+    person: { first_name: string; last_name: string } | null
+  ) => {
+    if (!date) return 'Not updated';
+    const formattedDate = formateDate(date, defaultDateFormate);
+    return person
+      ? `${formattedDate} by ${person.first_name} ${person.last_name}`
+      : formattedDate;
+  };
+
+  const isPending = leaveDetails.status === 'pending';
+  const canDecide = !!updateTheLeaveRequest && isPending;
+  const canCancel =
+    !!updateTheLeaveRequest &&
+    (isPending || leaveDetails.status === 'approved');
 
   return (
     <CommonDrawerContainer
@@ -69,332 +90,211 @@ function ViewLeaveDetailDrawer({
       closeOnOutsideClick={false}
       direction='RIGHT'
       minWidth='500px'
+      maxWidth='500px'
     >
-      <div className='w-full h-full flex flex-col'>
-        <div className='flex items-center justify-between px-5 py-3 border-b border-gray-100 bg-white  z-10'>
-          <div className='flex items-center gap-2'>
-            <span className='text-base font-bold text-black capitalize'>
-              Leave Details
-            </span>
+      <div className='flex h-full w-full flex-col bg-[#f3f5f9]'>
+        <div className='flex items-center justify-between border-b border-[#d9dfe9] bg-white px-6 py-4'>
+          <div className='flex items-center gap-4'>
+            <h2 className='text-lg font-bold text-[#15233b]'>Leave request</h2>
+            <LeaveStatusBadge status={leaveDetails.status} />
           </div>
           <Button
             type='button'
+            aria-label='Close'
             onClick={() => toggleViewLeaveDetails()}
-            className='p-1.5 rounded-lg text-black border border-gray-300  hover:bg-gray-300 transition-colors'
+            className='rounded-md border border-[#c8d0de] bg-white p-1.5 text-lg text-[#15233b] transition-colors hover:bg-[#f3f5f9]'
           >
             <IoClose />
           </Button>
         </div>
 
-        <div
-          className={`flex-1 overflow-y-auto pb-6 overflow-auto hide-scrollbar`}
-        >
-          <div className='bg-gradient-to-br from-indigo-600 to-indigo-800 px-5 pt-5 pb-6 relative overflow-hidden'>
-            <div className='absolute -top-6 -right-6 w-32 h-32 bg-white/5 rounded-full' />
-            <div className='absolute top-10 -right-2 w-16 h-16 bg-white/5 rounded-full' />
-
-            <div className='flex items-center justify-between pb-2'>
-              <p className='text-indigo-300 text-xs font-semibold uppercase tracking-widest mb-3'>
-                Applied By
-              </p>
-              <span
-                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border capitalize ${status.bg} ${status.text} ${status.border}`}
-              >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full capitalize ${status.dot}`}
-                />
-                {leaveDetails.status}
-              </span>
-            </div>
-
-            {'employee_info' in leaveDetails && (
-              <div className='flex items-center gap-4'>
-                <div className='relative'>
-                  <EmployeeProfilePicture
-                    width={70}
-                    height={70}
-                    profilePicture={
-                      leaveDetails?.employee_info?.profile_picture
-                    }
-                  />
-                </div>
-                <div>
-                  <h2 className='text-white text-lg font-bold leading-tight'>
-                    {leaveDetails?.employee_info?.full_name}
-                  </h2>
-                </div>
-              </div>
-            )}
-
-            {/* Duration Strip */}
-            <div className='mt-4 bg-white/10 rounded-xl p-3 flex items-center justify-between'>
-              <div>
-                <p className='text-indigo-300 text-xs mb-0.5'>Total Duration</p>
-                <p className='text-white text-xl font-bold'>
-                  {leaveDetails.total_days}{' '}
-                  <span className='text-sm font-normal text-indigo-200'>
-                    days
-                  </span>
+        <div className='hide-scrollbar flex-1 overflow-y-auto px-6 py-6'>
+          {employee && (
+            <div className='mb-5 flex items-center gap-3'>
+              <EmployeeAvatar
+                size={48}
+                name={employee.full_name}
+                profilePicture={employee.profile_picture}
+              />
+              <div className='min-w-0'>
+                <p className='truncate text-base font-semibold text-[#15233b]'>
+                  {employee.full_name}
+                </p>
+                <p className='text-sm text-[#51607a]'>
+                  {employee.employee_code}
                 </p>
               </div>
-              <div className='flex items-center gap-3 text-right'>
-                <div>
-                  <p className='text-indigo-300 text-xs mb-0.5'>From</p>
-                  <p className='text-white text-sm font-semibold'>
-                    {formatIsoDate(leaveDetails.start_date, defaultDateFormate)}
-                  </p>
-                  <p className='text-indigo-300 text-xs'>
-                    {FormateLeaveHalf(leaveDetails.start_half)}
-                  </p>
-                </div>
-                <div className='flex flex-col items-center gap-1'>
-                  <div className='w-px h-3 bg-indigo-400' />
-                  <div className='w-1.5 h-1.5 rounded-full bg-indigo-300' />
-                  <div className='w-px h-3 bg-indigo-400' />
-                </div>
-                <div>
-                  <p className='text-indigo-300 text-xs mb-0.5'>To</p>
-                  <p className='text-white text-sm font-semibold'>
-                    {formatIsoDate(leaveDetails?.end_date, defaultDateFormate)}
-                  </p>
-                  <p className='text-indigo-300 text-xs'>
-                    {FormateLeaveHalf(leaveDetails.end_half)}
-                  </p>
-                </div>
-              </div>
             </div>
-          </div>
+          )}
 
-          <div className='px-5'>
-            <div className='mt-4 bg-indigo-50 border border-indigo-100 rounded-xl px-4 py-3'>
-              <p className='text-xs text-indigo-400 font-semibold uppercase tracking-wide mb-0.5'>
-                Leave Type
-              </p>
-              <p className='text-indigo-900 font-bold text-sm'>
-                {leaveDetails.leave_name} -
-                <span className='text-xs font-bold text-indigo-500 tracking-widest uppercase'>
-                  ({leaveDetails.leave_code})
+          {/* What is asked for: how long, which leave, when */}
+          <div className='rounded-lg border border-[#d9dfe9] bg-white p-5 '>
+            <dl className='grid grid-cols-2 gap-4'>
+              {[
+                {
+                  label: 'From',
+                  date: leaveDetails.start_date,
+                  half: leaveDetails.start_half,
+                },
+                {
+                  label: 'To',
+                  date: leaveDetails.end_date,
+                  half: leaveDetails.end_half,
+                },
+              ].map(({ label, date, half }) => (
+                <div key={label}>
+                  <dt className='mb-1 text-[13px] text-[#51607a]'>{label}</dt>
+                  <dd>
+                    <p className='text-xl font-bold tabular-nums text-[#15233b]'>
+                      {formatIsoDate(date, defaultDateFormate)}
+                    </p>
+                    <p className='mt-0.5 text-sm text-[#51607a]'>
+                      {formatWeekday(date, 'long')}, {FormateLeaveHalf(half)}
+                    </p>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <div className='mt-5 flex items-center justify-between gap-4 border-t border-[#e5e9f1] pt-4'>
+              <p className='min-w-0 text-sm text-[#15233b]'>
+                <span className='block truncate'>
+                  {leaveDetails.leave_name} ({leaveDetails.leave_code})
                 </span>
               </p>
-            </div>
-
-            <LeaveSectionTitle>Reporting Manager</LeaveSectionTitle>
-            <div className='bg-gray-50 border border-gray-100 rounded-xl p-4 flex items-center gap-4'>
-              <EmployeeProfilePicture
-                width={30}
-                height={30}
-                profilePicture={reporting_manager?.profile_picture}
-              />
-              <div className='flex-1 min-w-0'>
-                <p className='text-sm font-bold text-gray-900 truncate'>
-                  {reporting_manager.full_name}
-                </p>
-              </div>
-            </div>
-
-            <LeaveSectionTitle>Leave Details</LeaveSectionTitle>
-            <div className='bg-gray-50 rounded-xl px-4 py-1 border border-gray-100'>
-              <LeaveInfoRow
-                label='Start Date'
-                value={`${formatIsoDate(leaveDetails.start_date, defaultDateFormate)} · ${FormateLeaveHalf(leaveDetails.start_half)}`}
-              />
-              <LeaveInfoRow
-                label='End Date'
-                value={`${formatIsoDate(leaveDetails.end_date, defaultDateFormate)} · ${FormateLeaveHalf(leaveDetails?.end_half)}`}
-              />
-              <LeaveInfoRow
-                label='Total Days'
-                value={`${leaveDetails.total_days} days`}
-              />
-              <LeaveInfoRow
-                label='Is Planned'
-                value={leaveDetails.is_planned ? 'Yes' : 'No'}
-              />
-            </div>
-
-            {leaveDetails.notify_to_users?.length > 0 && (
-              <>
-                <LeaveSectionTitle>Notified Employee</LeaveSectionTitle>
-                <div className='bg-gray-50 rounded-xl p-4 border border-gray-100'>
-                  <div className='leading-relaxed flex items-center justify-start gap-2'>
-                    {leaveDetails.notify_to_users?.map((item) => (
-                      <div className='flex items-start border border-gray-300 px-2 py-1 rounded-md'>
-                        <span className='font-inter text-sm text-gray-700 font-normal capitalize'>
-                          {item?.full_name}
-                          <span className='text-xs text-blue-600 pl-1'>
-                            ({item?.employee_code})
-                          </span>
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </>
-            )}
-
-            {leaveDetails.description && (
-              <>
-                <LeaveSectionTitle>Reason</LeaveSectionTitle>
-                <div className='bg-gray-50 rounded-xl p-4 border border-gray-100'>
-                  <p className='text-sm text-gray-700 leading-relaxed'>
-                    {leaveDetails.description}
-                  </p>
-                </div>
-              </>
-            )}
-
-            <LeaveSectionTitle>Documents</LeaveSectionTitle>
-            {leaveDetails?.documents === '[]' ? (
-              <div className='bg-gray-50 rounded-xl px-4 py-3 border border-gray-100 flex items-center gap-3 group hover:border-green-200 hover:bg-green-50/40 transition-all duration-150'>
-                <div className='w-8 h-8 rounded-lg bg-white border border-gray-200 flex items-center justify-center flex-shrink-0 shadow-sm group-hover:border-green-200 transition-colors duration-150'>
-                  <FaRegFileLines className='text-green-500 text-sm' />
-                </div>
-
-                <p className='text-sm text-gray-400 font-medium flex-1 truncate'>
-                  No Document Uploaded
-                </p>
-              </div>
-            ) : (
-              <>
-                {JSON.parse(leaveDetails.documents)?.map(
-                  (doc: LeaveUploadedDocumentObject, index: number) => (
-                    <div
-                      key={index}
-                      className='bg-gray-50 rounded-xl px-4 py-3 border border-gray-100 flex items-center gap-3 group hover:border-green-200 hover:bg-green-50/40 transition-all duration-150'
-                    >
-                      <div className='w-8 h-8 rounded-lg bg-white border border-gray-200 flex items-center justify-center flex-shrink-0 shadow-sm group-hover:border-green-200 transition-colors duration-150'>
-                        <FaRegFileLines className='text-green-500 text-sm' />
-                      </div>
-
-                      <p className='text-sm text-gray-700 font-medium flex-1 truncate'>
-                        {doc?.file_name}
-                      </p>
-
-                      {doc?.file_type?.toLocaleLowerCase()?.includes('pdf') ? (
-                        <a
-                          href={doc.media_asset_url}
-                          target={'_blank'}
-                          rel='noopener noreferrer'
-                          title='Open document'
-                          className='w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:text-green-600 hover:bg-green-100 transition-all duration-150 flex-shrink-0'
-                        >
-                          <HiOutlineEye className='text-[1.1rem]' />
-                        </a>
-                      ) : (
-                        <button
-                          onClick={() =>
-                            downloadFileWithName(
-                              doc?.original_url,
-                              doc?.file_name || 'document'
-                            )
-                          }
-                          title='Download document'
-                          className='w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:text-green-600 hover:bg-green-100 transition-all duration-150 flex-shrink-0'
-                        >
-                          <HiOutlineEye className='text-[1.1rem]' />
-                        </button>
-                      )}
-                    </div>
-                  )
-                )}
-              </>
-            )}
-
-            <LeaveSectionTitle>Audit Info</LeaveSectionTitle>
-            <div className='bg-gray-50 rounded-xl px-4 py-1 border border-gray-100'>
-              <LeaveInfoRow
-                label='Created At'
-                value={formateDate(leaveDetails.created_at, defaultDateFormate)}
-              />
-              <LeaveInfoRow
-                label='Updated At'
-                value={
-                  leaveDetails.updated_at
-                    ? formateDate(leaveDetails.updated_at, defaultDateFormate)
-                    : 'Not updated'
-                }
-              />
-              <LeaveInfoRow
-                label='Created By'
-                value={
-                  createdBy
-                    ? `${createdBy?.first_name} ${createdBy?.last_name}`
-                    : '-'
-                }
-              />
-              <LeaveInfoRow
-                label='Updated By'
-                value={
-                  updatedBy
-                    ? `${updatedBy?.first_name} ${updatedBy?.last_name}`
-                    : '-'
-                }
-              />
+              <p className='shrink-0 text-base font-semibold tabular-nums text-[#15233b]'>
+                {formatDays(leaveDetails.total_days)}
+              </p>
             </div>
           </div>
-        </div>
-        {updateTheLeaveRequest && (
-          <>
-            {leaveDetails.status !== 'cancelled' && (
-              <div className='px-5 py-4 border-t border-gray-100 bg-white flex gap-3'>
-                {leaveDetails.status !== 'approved' &&
-                  leaveDetails.status !== 'rejected' && (
-                    <Button
-                      type='button'
-                      className='flex-1 bg-emerald-50 hover:bg-emerald-100 active:bg-emerald-200 text-emerald-600 text-sm font-semibold py-2.5 rounded-xl border border-emerald-200 transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-emerald-200'
-                      onClick={() =>
-                        updateTheLeaveRequest(leaveDetails.id, 'approved')
-                      }
-                      disabled={
-                        !!updateLeaveLoader ||
-                        leaveDetails.status === 'rejected' ||
-                        leaveDetails.status === 'cancelled'
-                      }
-                      loader={updateLeaveLoader === 'approved'}
-                      loaderText='Approving...'
-                    >
-                      Approve
-                    </Button>
-                  )}
 
-                {leaveDetails.status !== 'approved' &&
-                  leaveDetails.status !== 'rejected' && (
-                    <Button
-                      type='button'
-                      className='flex-1 bg-red-50 hover:bg-red-100 active:bg-red-200 text-red-600 text-sm font-semibold py-2.5 rounded-xl border border-red-200 transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-red-200'
-                      onClick={() =>
-                        updateTheLeaveRequest(leaveDetails.id, 'rejected')
-                      }
-                      disabled={
-                        !!updateLeaveLoader ||
-                        leaveDetails.status === 'approved' ||
-                        leaveDetails.status === 'cancelled'
-                      }
-                      loader={updateLeaveLoader === 'rejected'}
-                      loaderText='Rejecting...'
-                    >
-                      Reject
-                    </Button>
-                  )}
-                {leaveDetails.status !== 'rejected' && (
-                  <Button
-                    type='button'
-                    className='flex-1 bg-red-600 hover:bg-red-700 active:bg-red-800 text-white text-sm font-semibold py-2.5 rounded-xl transition-all duration-150 shadow-sm hover:shadow focus:outline-none focus:ring-2 focus:ring-red-300'
-                    onClick={() =>
-                      updateTheLeaveRequest(leaveDetails.id, 'cancelled')
-                    }
-                    disabled={
-                      !!updateLeaveLoader || leaveDetails.status === 'cancelled'
-                    }
-                    loader={updateLeaveLoader === 'cancelled'}
-                    loaderText='Canceling...'
+          <LeaveSectionTitle>Reason</LeaveSectionTitle>
+          <p className='rounded-lg border border-[#d9dfe9] bg-white px-5 py-4  whitespace-pre-line break-words text-sm leading-relaxed text-[#15233b]'>
+            {leaveDetails.description || 'No reason given'}
+          </p>
+
+          {documents.length > 0 && (
+            <>
+              <LeaveSectionTitle>Documents</LeaveSectionTitle>
+              <ul className='space-y-2'>
+                {documents.map((doc, index) => (
+                  <li
+                    key={index}
+                    className='flex items-center gap-3 rounded-lg border border-[#d9dfe9] bg-white px-5 py-3 '
                   >
-                    Cancel Request
-                  </Button>
-                )}
-              </div>
+                    <FaRegFileLines className='shrink-0 text-gray-600' />
+                    <p
+                      className='flex-1 truncate text-sm text-[#15233b]'
+                      title={doc?.file_name}
+                    >
+                      {doc?.file_name}
+                    </p>
+                    {doc?.file_type?.toLocaleLowerCase()?.includes('pdf') ? (
+                      <a
+                        href={doc.media_asset_url}
+                        target='_blank'
+                        rel='noopener noreferrer'
+                        className={DOCUMENT_ACTION_CLASS}
+                      >
+                        Open
+                      </a>
+                    ) : (
+                      <button
+                        type='button'
+                        onClick={() =>
+                          downloadFileWithName(
+                            doc?.original_url,
+                            doc?.file_name || 'document'
+                          )
+                        }
+                        className={DOCUMENT_ACTION_CLASS}
+                      >
+                        Download
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+
+          <LeaveSectionTitle>More details</LeaveSectionTitle>
+          <dl className='rounded-lg border border-[#d9dfe9] bg-white px-5 py-1.5 '>
+            <LeaveInfoRow
+              label='Planned leave'
+              value={leaveDetails.is_planned ? 'Yes' : 'No'}
+            />
+            <LeaveInfoRow
+              label='Approver'
+              value={leaveDetails.reporting_manager?.full_name || '–'}
+            />
+            {leaveDetails.notify_to_users?.length > 0 && (
+              <LeaveInfoRow
+                label='Notified'
+                value={leaveDetails.notify_to_users
+                  .map((item) => item.full_name)
+                  .join(', ')}
+              />
             )}
-          </>
+            {documents.length === 0 && (
+              <LeaveInfoRow label='Documents' value='None' />
+            )}
+            <LeaveInfoRow
+              label='Requested'
+              value={getAuditText(leaveDetails.created_at, createdBy)}
+            />
+            <LeaveInfoRow
+              label='Last updated'
+              value={getAuditText(leaveDetails.updated_at, updatedBy)}
+            />
+          </dl>
+        </div>
+
+        {updateTheLeaveRequest && (canDecide || canCancel) && (
+          <div className='flex items-center gap-3 border-t border-[#e5e9f1] bg-white px-6 py-4'>
+            {canCancel && (
+              <Button
+                type='button'
+                className={`${FOOTER_BUTTON_CLASS} mr-auto bg-[#c4000f] text-white hover:bg-[#a3000c]`}
+                onClick={() =>
+                  updateTheLeaveRequest(leaveDetails.id, 'cancelled')
+                }
+                disabled={!!updateLeaveLoader}
+                loader={updateLeaveLoader === 'cancelled'}
+                loaderText='Canceling...'
+              >
+                Cancel Request
+              </Button>
+            )}
+            {canDecide && (
+              <>
+                <Button
+                  type='button'
+                  className={`${FOOTER_BUTTON_CLASS} border border-[#c8d0de] bg-white text-[#15233b] hover:bg-[#f3f5f9]`}
+                  onClick={() =>
+                    updateTheLeaveRequest(leaveDetails.id, 'rejected')
+                  }
+                  disabled={!!updateLeaveLoader}
+                  loader={updateLeaveLoader === 'rejected'}
+                  loaderText='Rejecting...'
+                  theme='dark'
+                >
+                  Reject
+                </Button>
+                <Button
+                  type='button'
+                  className={`${FOOTER_BUTTON_CLASS} bg-[var(--them-green-color)] text-white hover:bg-[var(--them-green-light-color)]`}
+                  onClick={() =>
+                    updateTheLeaveRequest(leaveDetails.id, 'approved')
+                  }
+                  disabled={!!updateLeaveLoader}
+                  loader={updateLeaveLoader === 'approved'}
+                  loaderText='Approving...'
+                >
+                  Approve
+                </Button>
+              </>
+            )}
+          </div>
         )}
       </div>
     </CommonDrawerContainer>

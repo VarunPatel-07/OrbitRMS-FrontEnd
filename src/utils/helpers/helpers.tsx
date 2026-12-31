@@ -178,13 +178,9 @@ export const LeaveInfoRow = ({
   value: string;
 }) => {
   return (
-    <div className='flex items-start justify-between py-2.5 border-b border-gray-100 last:border-0'>
-      <span className='text-xs font-medium text-gray-400 uppercase tracking-wide w-32 flex-shrink-0 pt-0.5'>
-        {label}
-      </span>
-      <span className='text-sm text-gray-800 text-right font-medium'>
-        {value ?? '—'}
-      </span>
+    <div className='flex items-start justify-between gap-6 border-b border-[#e5e9f1] py-3 text-sm last:border-0'>
+      <dt className='shrink-0 text-[#51607a]'>{label}</dt>
+      <dd className='text-right font-medium text-gray-900'>{value ?? '—'}</dd>
     </div>
   );
 };
@@ -195,12 +191,9 @@ export const LeaveSectionTitle = ({
   children: ReactElement | string;
 }) => {
   return (
-    <div className='flex items-center gap-2 mb-3 mt-5'>
-      <span className='text-xs font-bold text-gray-400 uppercase tracking-widest whitespace-nowrap'>
-        {children}
-      </span>
-      <div className='flex-1 h-px bg-gray-100' />
-    </div>
+    <h3 className='mb-2 mt-6 px-1 text-sm font-semibold text-[#15233b]'>
+      {children}
+    </h3>
   );
 };
 
@@ -212,7 +205,7 @@ export const LeavesHalfToggleButton = ({
 }: HalfToggleProps) => {
   return (
     <div
-      className='flex items-stretch rounded-xl overflow-hidden border border-black/45 bg-white'
+      className='flex items-stretch rounded-lg overflow-hidden border border-black/45 bg-white'
       style={{ minWidth: 200 }}
     >
       {(['first_half', 'second_half'] as const).map((half, i) => {
@@ -225,10 +218,10 @@ export const LeavesHalfToggleButton = ({
             onClick={() => onSelect(name, half)}
             disabled={disabled}
             className={classNames(
-              'flex-1 text-xs font-semibold px-3 py-2 transition-all duration-150 focus:outline-none',
+              'flex-1 text-xs font-semibold px-3 py-2 transition-colors duration-150 focus:outline-none',
               {
                 'text-white': active,
-                'text-gray-500 hover:text-gray-700 hover:bg-gray-50': !active,
+                'text-gray-700 hover:text-gray-900 hover:bg-gray-50': !active,
                 'border-r border-gray-200': i === 0,
               }
             )}
