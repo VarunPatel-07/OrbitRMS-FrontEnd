@@ -114,10 +114,10 @@ const FilterInputMainFilterDropdown = React.memo(
 
     useEffect(() => {
       const el = itemRefs.current[focusedIndex];
-      if (el) {
+      if (el && showFilterDropDownMenu) {
         el.scrollIntoView({ block: 'nearest' });
       }
-    }, [focusedIndex]);
+    }, [focusedIndex, showFilterDropDownMenu]);
 
     useEffect(() => {
       const handelKeyboardNavigation = (e: KeyboardEvent) => {

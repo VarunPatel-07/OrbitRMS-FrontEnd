@@ -1,5 +1,6 @@
 export interface OrganizationSettingsSidebarListInterface {
-   id: 'general_info' | 'holiday' | 'leaves_manager' | 'org_location_config';
+   /** Must match the backend permission module_label */
+   id: 'general_info' | 'holiday' | 'leave_types' | 'location_config';
    name: string;
    label: string;
    link: string;
@@ -27,7 +28,7 @@ export const OrganizationSettingsSidebarList = (
       ToolTipValue: 'Holiday',
    },
    {
-      id: 'leaves_manager',
+      id: 'leave_types',
       name: 'Leaves Manager',
       label: 'leaves-manager-tooltip',
       link: `/${organization}/organization-settings/leaves-manager`,
@@ -35,7 +36,7 @@ export const OrganizationSettingsSidebarList = (
       ToolTipValue: 'Leaves Manager',
    },
    {
-      id: 'org_location_config',
+      id: 'location_config',
       name: 'Org Location Config',
       label: 'org-location-config',
       link: `/${organization}/organization-settings/org-location-config`,

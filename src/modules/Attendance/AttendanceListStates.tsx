@@ -2,79 +2,48 @@ import Skeleton, { SkeletonTheme } from 'react-loading-skeleton';
 
 import 'react-loading-skeleton/dist/skeleton.css';
 
-import { TIMELINE_GRID_CLASS } from '@/modules/Attendance/attendanceTimeline.utils';
-
 import TableNoDataFound from '@/components/common/table/TableNoDataFound';
 
 const PRIMARY_BUTTON_CLASS =
   'bg-black text-white px-4 py-2 text-sm rounded-md font-semibold';
 
-// Break position on each sample timeline, as percentages of the session
-const SAMPLE_ROWS = [
-  { breakAt: 44, breakWidth: 10, className: 'opacity-40 scale-[0.94]' },
-  { breakAt: 38, breakWidth: 14, className: 'shadow-sm' },
-  { breakAt: 50, breakWidth: 8, className: 'opacity-40 scale-[0.94]' },
+const SAMPLE_ROW_CLASSES = [
+  'opacity-40 scale-[0.94]',
+  'shadow-sm',
+  'opacity-40 scale-[0.94]',
 ];
 
-/** Faint outline of the session rows that will fill this list. Hidden on short windows. */
+/** Faint outline of the rows that will fill this list. Hidden on short windows. */
 function SampleRows() {
   return (
     <div
       className='hidden w-[340px] max-w-full space-y-2 [@media(min-height:780px)]:block'
       aria-hidden='true'
     >
-      {SAMPLE_ROWS.map(({ breakAt, breakWidth, className }, index) => (
+      {SAMPLE_ROW_CLASSES.map((className, index) => (
         <div
           key={index}
-          className={`flex items-center gap-4 rounded-xl border border-gray-200 bg-white px-4 py-3.5 ${className}`}
+          className={`flex items-center justify-between rounded-xl border border-gray-200 bg-white px-4 py-3.5 ${className}`}
         >
-          <span className='h-2 w-12 rounded-full bg-gray-300' />
-          <span className='flex flex-1 items-center gap-0.5'>
-            <span
-              className='h-2.5 rounded-[3px] bg-emerald-500'
-              style={{ width: `${breakAt}%` }}
-            />
-            <span
-              className='h-1 rounded-full bg-amber-400'
-              style={{ width: `${breakWidth}%` }}
-            />
-            <span className='h-2.5 flex-1 rounded-[3px] bg-emerald-500' />
-          </span>
-          <span className='h-2 w-9 rounded-full bg-gray-300' />
+          <span className='h-2 w-14 rounded-full bg-gray-300' />
+          <span className='h-4 w-14 rounded-full bg-emerald-100' />
+          <span className='h-2 w-10 rounded-full bg-gray-200' />
+          <span className='h-2 w-10 rounded-full bg-gray-200' />
+          <span className='h-2 w-10 rounded-full bg-gray-300' />
         </div>
       ))}
     </div>
   );
 }
 
-export function AttendanceEmptyState({
-  isPunchedIn,
-  onPunchIn,
-}: {
-  isPunchedIn: boolean;
-  onPunchIn: () => void;
-}) {
+export function AttendanceEmptyState({ monthLabel }: { monthLabel: string }) {
   return (
     <TableNoDataFound
-      tableWrapperClass='border-0 max-h-full'
+      tableWrapperClass='border-0 max-h-full min-h-[442px] flex items-center'
       defaultAnimation={<SampleRows />}
-      notFoundTitle='No attendance records to show'
-      notFoundMessage={
-        isPunchedIn
-          ? 'Your hours and breaks will appear here.'
-          : 'Your hours and breaks appear here after you punch in.'
-      }
-      notFoundOptionsButtonsArray={
-        isPunchedIn
-          ? []
-          : [
-              {
-                buttonTitle: 'Punch In',
-                classNames: PRIMARY_BUTTON_CLASS,
-                onclickFunction: onPunchIn,
-              },
-            ]
-      }
+      notFoundTitle={`No attendance in ${monthLabel}`}
+      notFoundMessage='Your records start from the day you joined.'
+      notFoundOptionsButtonsArray={[]}
     />
   );
 }
@@ -82,7 +51,7 @@ export function AttendanceEmptyState({
 export function AttendanceErrorState({ onRetry }: { onRetry: () => void }) {
   return (
     <TableNoDataFound
-      tableWrapperClass='border-0 max-h-full'
+      tableWrapperClass='border-0 max-h-full min-h-[442px] flex items-center'
       defaultAnimation={<></>}
       notFoundTitle='We couldn’t load your attendance'
       notFoundMessage='Check your connection and try again.'
@@ -101,25 +70,31 @@ export function AttendanceListSkeleton() {
   return (
     <SkeletonTheme baseColor='#e5e7eb' highlightColor='#f3f4f6'>
       <div
-        className='w-full rounded-xl border border-gray-200 bg-white'
+        className='w-full rounded-xl border border-gray-300 bg-white'
         role='status'
       >
         <span className='sr-only'>Loading attendance</span>
-        <div className='h-10 border-b border-gray-200' />
-        <div className='divide-y divide-gray-100' aria-hidden='true'>
-          {Array.from({ length: 5 }).map((_, index) => (
-            <div key={index} className={`${TIMELINE_GRID_CLASS} py-[7px]`}>
-              <div>
-                <Skeleton width={80} height={12} />
-                <Skeleton width={128} height={10} />
-              </div>
-              <div className='order-last col-span-3 md:order-none md:col-span-1'>
-                <Skeleton height={14} />
-              </div>
-              <div className='text-right'>
-                <Skeleton width={56} height={12} />
-                <Skeleton width={72} height={10} />
-              </div>
+        {/* Same heights as AttendanceTable, so nothing moves when data arrives */}
+        <div
+          className='flex h-16 items-center justify-between border-b border-gray-200 px-5'
+          aria-hidden='true'
+        >
+          <Skeleton width={180} height={20} />
+          <Skeleton width={260} height={32} />
+        </div>
+        <div className='h-10 border-b border-gray-200 bg-gray-50' />
+        <div aria-hidden='true'>
+          {Array.from({ length: 7 }).map((_, index) => (
+            <div
+              key={index}
+              className='flex h-12 items-center justify-between border-b border-gray-200 px-5 last:border-b-0'
+            >
+              <Skeleton width={96} height={14} />
+              <Skeleton width={72} height={22} borderRadius={999} />
+              <Skeleton width={64} height={14} />
+              <Skeleton width={64} height={14} />
+              <Skeleton width={56} height={14} />
+              <Skeleton width={64} height={14} />
             </div>
           ))}
         </div>

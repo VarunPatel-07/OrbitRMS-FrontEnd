@@ -1,7 +1,5 @@
 import React, { SetStateAction } from 'react';
 
-import { GlobalContextStore } from '@/interface/UserProfile.interface';
-
 export interface ManageSelfLeaveModuleInterface {
   showAddLaveModal: boolean;
   setShowAddLeaveModal: React.Dispatch<SetStateAction<boolean>>;
@@ -14,16 +12,6 @@ export interface ManageTeamOrgLeaveModuleInterface {
 
 export interface LeaveBalanceCardLoaderInterface {
   totalNumberOfCards: number;
-  className?: string;
-  size?: 'sm' | 'xl';
-}
-
-export interface TeamLeaveSummaryCardInterface {
-  renderDate: boolean;
-  cardTitle: string;
-  default_dateformat?: string;
-  value?: string | number;
-  onViewLeaveSummaryBtn?: () => void;
 }
 
 export interface TeamLeaveSummaryDataInterface {
@@ -131,8 +119,7 @@ export interface ManageAppliedTeamLeavesInterface {
 
 export interface ViewLeaveDataModalInterface {
   leaveDetails:
-    | ManageAppliedTeamLeavesInterface
-    | ManageAppliedSelfLeavesInterface;
+    ManageAppliedTeamLeavesInterface | ManageAppliedSelfLeavesInterface;
   defaultDateFormate: string;
   showModal: boolean;
   updateLeaveLoader?: 'pending' | 'approved' | 'rejected' | 'cancelled' | null;
@@ -154,19 +141,8 @@ export interface LeaveUploadedDocumentObject {
 }
 
 export interface TeamOrgLeaveModuleHeaderInterface {
-  GlobalStateProvider: GlobalContextStore;
   data: TeamLeaveSummaryDataInterface;
-}
-
-export interface ManageSelfLeaveColumnsInterface {
-  GlobalStateProvider: GlobalContextStore;
-  toggleViewLeaveDetails: (data: ManageAppliedSelfLeavesInterface) => void;
-  handelClickOnEditLeave: (data: ManageAppliedSelfLeavesInterface) => void;
-}
-
-export interface ManageTeamOrgLeaveColumnsInterface {
-  GlobalStateProvider: GlobalContextStore;
-  toggleViewLeaveDetails: (data: ManageAppliedTeamLeavesInterface) => void;
+  isLoading: boolean;
 }
 
 export interface LeaveEmployeeData {

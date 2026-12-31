@@ -1,47 +1,57 @@
+import {
+  LuBan,
+  LuCalendarCheck,
+  LuClock,
+  LuUsers,
+  LuZap,
+} from 'react-icons/lu';
+
 import { TeamOrgLeaveModuleHeaderInterface } from '@/interface/LeavesModule.interface';
-import { TeamLeaveSummaryCard } from '@/modules/leaves/components/LeavesBalanceCard';
+import SummaryCell from '@/modules/leaves/components/SummaryCell';
+import SummaryStrip from '@/modules/leaves/components/SummaryStrip';
 
 function TeamOrgLeaveModuleHeader({
-  GlobalStateProvider,
   data,
+  isLoading,
 }: TeamOrgLeaveModuleHeaderInterface) {
   return (
-    <div className='w-full flex items-stretch max-w-full flex-nowrap gap-4 overflow-auto hide-scrollbar bg-white'>
-      <TeamLeaveSummaryCard
-        cardTitle='Current Date'
-        renderDate={true}
-        default_dateformat={
-          GlobalStateProvider?.organization?.organization_settings
-            ?.default_dateformat
-        }
+    <SummaryStrip label='Summary'>
+      <SummaryCell
+        label='Waiting for approval'
+        value={data.pending_leaves}
+        Icon={LuClock}
+        tone='amber'
+        isLoading={isLoading}
       />
-      <TeamLeaveSummaryCard
-        cardTitle='Total On Leave'
-        value={`${data?.employees_on_leave}/${data?.total_employees}`}
-        renderDate={false}
+      <SummaryCell
+        label='On leave today'
+        value={data.employees_on_leave}
+        note={`of ${data.total_employees} people`}
+        Icon={LuUsers}
+        isLoading={isLoading}
       />
-      <TeamLeaveSummaryCard
-        cardTitle='Planned Leaves'
-        value={data?.planned_leaves}
-        renderDate={false}
+      <SummaryCell
+        label='Planned'
+        value={data.planned_leaves}
+        Icon={LuCalendarCheck}
+        tone='green'
+        isLoading={isLoading}
       />
-      <TeamLeaveSummaryCard
-        cardTitle='Unplanned Leaves'
-        value={data?.unplanned_leaves}
-        renderDate={false}
+      <SummaryCell
+        label='Unplanned'
+        value={data.unplanned_leaves}
+        Icon={LuZap}
+        tone='red'
+        isLoading={isLoading}
       />
-      <TeamLeaveSummaryCard
-        cardTitle='Total Pending Leaves'
-        value={data?.pending_leaves}
-        renderDate={false}
+      <SummaryCell
+        label='Cancelled'
+        value={data.cancelled_leaves}
+        Icon={LuBan}
+        tone='grey'
+        isLoading={isLoading}
       />
-
-      <TeamLeaveSummaryCard
-        cardTitle='Total Cancelled Leaves'
-        value={data?.cancelled_leaves}
-        renderDate={false}
-      />
-    </div>
+    </SummaryStrip>
   );
 }
 

@@ -11,10 +11,8 @@ import {
    NotificationContextApiProps,
 } from '@/contexts/notification/NotificationContextApi';
 import {
-   FilterObjectInterface,
    MetaDataInterface,
    SearchBarFilterOptionsInterface,
-   UrlEncodedFilterQueryInterface,
 } from '@/interface/ComponentProps.interface';
 import {
    LeaveEmployeeData,
@@ -25,36 +23,29 @@ import {
    ApplyLeaveForm,
    LeaveBalanceInterface,
 } from '@/interface/OrganizationSettings.interface';
+import LeaveRequestsSection from '@/modules/leaves/components/LeaveRequestsSection';
 import { LeaveBalanceCard } from '@/modules/leaves/components/LeavesBalanceCard';
+import LeavesTable from '@/modules/leaves/components/LeavesTable';
+import SummaryStrip from '@/modules/leaves/components/SummaryStrip';
 
 import { useDebounce } from '@/hooks/useDebounce';
 
-import Table from '@/components/common/table/Table';
-import TableFilterSearchBar from '@/components/common/table/TableFilterSearchBar';
-import TableNoDataFound from '@/components/common/table/TableNoDataFound';
-import TablePagination from '@/components/common/table/TablePagination';
 import ApplyLeaveDrawer from '@/components/drawers/ApplyLeaveDrawer';
 import ViewLeaveDetailDrawer from '@/components/drawers/ViewLeaveDetailDrawer';
 import LeaveBalanceSkeleton from '@/components/loaders/LeaveBalanceSkeleton';
-import TableSkeletonLoader from '@/components/loaders/table/TableSkeletonLoader';
 import {
    endpointObject,
    multipleFetchApi,
    multiplePostApi,
    multiplePutApi,
 } from '@/utils/api/multipleAPI';
-import { OPTION_TYPE } from '@/utils/constants/filterOperators.constants';
-import {
-   dropdownMenuArray,
-   INITIAL_META_DATA,
-} from '@/utils/constants/global.constants';
-import { FilterFieldsTypeEnums } from '@/utils/enums/enums';
+import { INITIAL_META_DATA } from '@/utils/constants/global.constants';
 import { formatIsoDate } from '@/utils/helpers/commonHelpers';
 import { INITIAL_MANAGE_APPLIED_SELF_LEAVE } from '@/utils/initialData/leaves.initial';
 
+import { getFilterQueryFromUrl } from '../leaves.utils';
 import { AddLeaveTypesInFilterArray } from '../LeavesModule.helper';
 import { SELF_LEAVES_SEARCH_FILTER } from '../LeavesSearchFilter';
-import { MANAGE_SELF_LEAVE_COLUMNS } from '../tableColumns/selfLeave.columns';
 
 function ManageSelfLeave({
    setShowAddLeaveModal,
@@ -94,9 +85,6 @@ function ManageSelfLeave({
       );
    const [showLeaveDetailModal, setShowLeaveDetailModal] =
       useState<boolean>(false);
-   const [urlDecodedFilterQuery, setUrlDecodedFilterQuery] = useState<
-      UrlEncodedFilterQueryInterface[]
-   >([]);
    const [searchFilterArray, setsSearchFilterArray] = useState<
       SearchBarFilterOptionsInterface[]
    >(SELF_LEAVES_SEARCH_FILTER);
@@ -123,7 +111,7 @@ function ManageSelfLeave({
                protected: true,
             },
             {
-               endPoint: `attendance/leaves/balance/fetch`,
+               endPoint: `attendance/leaves/balance/fetch?employee-id=${GlobalStateProvider?.user?.personal_info?.user_id}`,
                protected: true,
             },
          ];
@@ -150,7 +138,10 @@ function ManageSelfLeave({
                leaveTypeData
             );
 
-            setsSearchFilterArray((perv) => [...perv, structuredArray]);
+            setsSearchFilterArray([
+               ...SELF_LEAVES_SEARCH_FILTER,
+               structuredArray,
+            ]);
          }
          setIsFetchingData(false);
       },
@@ -208,13 +199,20 @@ function ManageSelfLeave({
       setRecordsPerPage(value);
       setSelectedPage(1);
       setIsFetchingData(true);
-      fetchAllLeavesWithDebounce({ page: 1, limit: value });
+      fetchAllLeavesWithDebounce({
+         page: 1,
+         limit: value,
+         filterQuery: getFilterQueryFromUrl(queryParameter),
+      });
    };
 
    const handelClickOnPaginationButtons = (value: number) => {
       setSelectedPage(value);
       setIsFetchingData(true);
-      fetchAllLeavesWithDebounce({ page: value });
+      fetchAllLeavesWithDebounce({
+         page: value,
+         filterQuery: getFilterQueryFromUrl(queryParameter),
+      });
    };
 
    const addLeaveTypeWithDebounce = useDebounce(
@@ -269,19 +267,10 @@ function ManageSelfLeave({
             if (callback) callback();
 
             setShowAddLeaveModal(false);
-            const filterQuery = queryParameter.get('filter');
-            let queryString = '';
-            if (filterQuery) {
-               const decodeQuery = decodeURIComponent(filterQuery);
-               const parsedFilter = JSON.parse(decodeQuery);
-
-               setUrlDecodedFilterQuery(parsedFilter);
-               queryString = `filter=${encodeURIComponent(JSON.stringify(parsedFilter))}`;
-            }
             fetchAllAppliedLeaveWithDebounce({
                page: selectedPage,
                limit: recordsPerPage,
-               filterQuery: queryString,
+               filterQuery: getFilterQueryFromUrl(queryParameter),
             });
          }
          handelNotification(res, 'center');
@@ -289,58 +278,13 @@ function ManageSelfLeave({
       100
    );
 
-   const handelApplyLeaveFilter = async (
-      filterArray: FilterObjectInterface[]
-   ) => {
-      let queryString = '';
-      if (filterArray?.length > 0) {
-         const queryFilterArray = filterArray?.map((queryObj) => {
-            const obj: UrlEncodedFilterQueryInterface = {
-               field_name: '',
-               operator: '',
-               value: '',
-            };
-            queryObj?.moduleValue?.forEach((moduleValue) => {
-               if (moduleValue?.type === FilterFieldsTypeEnums[0]) {
-                  obj.field_name = moduleValue?.label;
-               }
-               if (moduleValue?.type === FilterFieldsTypeEnums[1]) {
-                  obj.operator = moduleValue?.label;
-               }
-               if (moduleValue?.type === FilterFieldsTypeEnums[2]) {
-                  if (queryObj?.optionType == OPTION_TYPE.MULTI_SELECT) {
-                     const MultiSelectArr: string[] = [];
-                     queryObj?.moduleValue
-                        ?.filter((tem) => tem.type === FilterFieldsTypeEnums[2])
-                        ?.map((data) => MultiSelectArr.push(data?.value));
-
-                     obj.value = JSON.stringify(MultiSelectArr);
-                  } else {
-                     obj.value = moduleValue?.value;
-                  }
-               }
-            });
-            return obj;
-         });
-
-         queryString = `filter=${encodeURIComponent(JSON.stringify(queryFilterArray))}`;
-      }
-      if (queryParameter.get('filter')) {
-         setLoading(true);
-         fetchAllLeavesWithDebounce({
-            page: 1,
-            limit: 10,
-            filterQuery: queryString,
-         });
-
-         setTimeout(() => {
-            if (queryString === '') {
-               navigate(`/${organization}/leaves?tab=Self`);
-            } else {
-               navigate(`/${organization}/leaves?tab=Self&${queryString}`);
-            }
-         }, 0);
-      }
+   const handelApplyLeaveFilter = (filterQuery: string) => {
+      setSelectedPage(1);
+      setIsFetchingData(true);
+      fetchAllLeavesWithDebounce({ page: 1, filterQuery });
+      navigate(
+         `/${organization}/leaves?tab=Self${filterQuery && `&${filterQuery}`}`
+      );
    };
 
    const updateLeaveWithDebounce = useDebounce(
@@ -395,19 +339,10 @@ function ManageSelfLeave({
 
             setShowAddLeaveModal(false);
             setEditLeaveData(null);
-            const filterQuery = queryParameter.get('filter');
-            let queryString = '';
-            if (filterQuery) {
-               const decodeQuery = decodeURIComponent(filterQuery);
-               const parsedFilter = JSON.parse(decodeQuery);
-
-               setUrlDecodedFilterQuery(parsedFilter);
-               queryString = `filter=${encodeURIComponent(JSON.stringify(parsedFilter))}`;
-            }
             fetchAllAppliedLeaveWithDebounce({
                page: selectedPage,
                limit: recordsPerPage,
-               filterQuery: queryString,
+               filterQuery: getFilterQueryFromUrl(queryParameter),
             });
          }
          handelNotification(res, 'center');
@@ -443,11 +378,9 @@ function ManageSelfLeave({
       }
    };
 
-   const TABLE_COLUMNS = MANAGE_SELF_LEAVE_COLUMNS({
-      GlobalStateProvider,
-      toggleViewLeaveDetails,
-      handelClickOnEditLeave,
-   });
+   const dateFormat =
+      GlobalStateProvider?.organization?.organization_settings
+         ?.default_dateformat;
 
    useEffect(() => {
       if (!showAddLaveModal) setEditLeaveData(null);
@@ -457,20 +390,10 @@ function ManageSelfLeave({
       if (useEffectRef.current) return;
       useEffectRef.current = true;
 
-      const filterQuery = queryParameter.get('filter');
-      let queryString = '';
-      if (filterQuery) {
-         const decodeQuery = decodeURIComponent(filterQuery);
-         const parsedFilter = JSON.parse(decodeQuery);
-
-         setUrlDecodedFilterQuery(parsedFilter);
-         queryString = `filter=${encodeURIComponent(JSON.stringify(parsedFilter))}`;
-      }
-
       fetchAllAppliedLeaveWithDebounce({
          page: 1,
          limit: 10,
-         filterQuery: queryString,
+         filterQuery: getFilterQueryFromUrl(queryParameter),
       });
 
       fetchNotifyingEmployeeWithDebounce();
@@ -478,80 +401,38 @@ function ManageSelfLeave({
 
    return (
       <>
-         <div className='w-full h-full flex flex-col max-h-[calc(100vh-215px)] overflow-auto rounded-b-lg hide-scrollbar'>
-            {leavesBalanceData?.length !== 0 && (
-               <div className='w-full p-4 border-x border-black/10 border-y-0 bg-white'>
-                  <div className='w-full flex items-stretch max-w-full flex-nowrap gap-4 overflow-auto hide-scrollbar'>
-                     {isFetchingData ? (
-                        <LeaveBalanceSkeleton totalNumberOfCards={6} />
-                     ) : (
-                        <>
-                           {leavesBalanceData?.map((item) => (
-                              <LeaveBalanceCard
-                                 leaveData={item}
-                                 key={item?.id}
-                              />
-                           ))}
-                        </>
-                     )}
-                  </div>
-               </div>
+         <div className='flex h-full flex-col gap-4 px-6 py-5'>
+            {(isFetchingData || leavesBalanceData.length > 0) && (
+               <SummaryStrip label='Leave balance'>
+                  {leavesBalanceData.length === 0 ? (
+                     <LeaveBalanceSkeleton totalNumberOfCards={5} />
+                  ) : (
+                     leavesBalanceData.map((item) => (
+                        <LeaveBalanceCard leaveData={item} key={item?.id} />
+                     ))
+                  )}
+               </SummaryStrip>
             )}
 
-            <div className='bg-white h-fit grow flex flex-col rounded-b-lg relative hide-scrollbar'>
-               {isFetchingData ? (
-                  <TableSkeletonLoader
-                     tableHeaderCount={5}
-                     tableValueCount={13}
-                     maxHeight='calc(-350px + 100vh)'
-                     showFilterLoader={false}
-                     showHeaderLoader={false}
-                  />
-               ) : (
-                  <>
-                     <div className='relative grow'>
-                        <div className='sticky top-0 bg-gray-50 z-50'>
-                           <TableFilterSearchBar
-                              filterColumnsArray={searchFilterArray}
-                              handelApplyFilterFunc={handelApplyLeaveFilter}
-                              urlDecodedFilterQuery={
-                                 urlDecodedFilterQuery || ''
-                              }
-                           />
-                        </div>
-                        {appliedLeaves?.length > 0 ? (
-                           <>
-                              <Table
-                                 columns={TABLE_COLUMNS}
-                                 data={appliedLeaves}
-                                 tableWrapperClass={'h-fit overflow-auto'}
-                                 stickyHeaderClass=''
-                              />
-                           </>
-                        ) : (
-                           <TableNoDataFound
-                              tableWrapperClass={'border-0 h-full'}
-                              notFoundTitle={'No Leave Applications Found'}
-                              notFoundMessage={
-                                 'You haven\'t applied for any leaves yet. Click "Add Leave" to submit a new leave request.'
-                              }
-                              notFoundOptionsButtonsArray={[]}
-                           />
-                        )}
-                     </div>
-                     <div className='bg-white sticky bottom-0 left-0 w-full'>
-                        <TablePagination
-                           paginationDropDownArray={dropdownMenuArray}
-                           recordsPerPage={recordsPerPage}
-                           handelClickOnDroDownVal={handelClickOnRecordPerPage}
-                           clickOnPaginationVal={handelClickOnPaginationButtons}
-                           selectedPage={selectedPage}
-                           totalPage={metaData?.total_pages}
-                        />
-                     </div>
-                  </>
-               )}
-            </div>
+            <LeaveRequestsSection
+               isFetching={isFetchingData}
+               rowCount={appliedLeaves.length}
+               emptyMessage='Use “Add Leave” to send your first request.'
+               filterColumns={searchFilterArray}
+               onFilterQueryChange={handelApplyLeaveFilter}
+               metaData={metaData}
+               recordsPerPage={recordsPerPage}
+               selectedPage={selectedPage}
+               onRecordsPerPageChange={handelClickOnRecordPerPage}
+               onPageChange={handelClickOnPaginationButtons}
+            >
+               <LeavesTable
+                  leaves={appliedLeaves}
+                  dateFormat={dateFormat}
+                  onView={toggleViewLeaveDetails}
+                  onEdit={handelClickOnEditLeave}
+               />
+            </LeaveRequestsSection>
          </div>
 
          <ApplyLeaveDrawer
@@ -566,10 +447,7 @@ function ManageSelfLeave({
 
          <ViewLeaveDetailDrawer
             leaveDetails={leaveDetailData}
-            defaultDateFormate={
-               GlobalStateProvider?.organization?.organization_settings
-                  ?.default_dateformat
-            }
+            defaultDateFormate={dateFormat}
             showModal={showLeaveDetailModal}
             toggleViewLeaveDetails={toggleViewLeaveDetails}
          />

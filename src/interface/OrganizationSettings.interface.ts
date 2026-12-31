@@ -165,10 +165,6 @@ export interface LeaveBalanceInterface {
 
 export interface LeaveBalanceCardProps {
   leaveData: LeaveBalanceInterface;
-  minWidth?: number;
-  infoIcon?: boolean;
-  minHeight?: number;
-  size?: 'sm' | 'xl';
 }
 
 export interface ApplyLeaveForm {

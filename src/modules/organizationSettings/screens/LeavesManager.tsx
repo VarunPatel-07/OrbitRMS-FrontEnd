@@ -192,14 +192,9 @@ function LeavesManager() {
     fetchAllTheLeavesWithDebounce();
   }, []);
 
-  const segments = location.pathname.split('/').filter(Boolean);
-
-  const parentSection = segments[1];
-  const childSection = segments[2];
-
   const permissionData = GlobalStateProvider.roles_permissions.permissions
-    .find((item) => item.module_label == parentSection.replace('-', '_'))
-    ?.sub_modules?.find((item) => item.module_label == childSection);
+    .find((item) => item.module_label === 'organization_settings')
+    ?.sub_modules?.find((item) => item.module_label === 'leave_types');
 
     const hasNoViewHolidayPermission =
       !permissionData ||
@@ -211,7 +206,7 @@ function LeavesManager() {
     if (hasNoViewHolidayPermission)
       return (
         <AccessDeniedRedirect
-          message="You don't have permission For Holidays."
+          message="You don't have permission for Leaves Manager."
           isAccessDenied={hasNoViewHolidayPermission}
         />
       );
@@ -252,7 +247,7 @@ function LeavesManager() {
                       : data.length?.toString()
                   }
                   buttonsArray={
-                    !permissionData?.permissions?.some(
+                    permissionData?.permissions?.some(
                       (item) => item.label == 'edit' && item.is_allowed
                     )
                       ? optionsButtonArray
@@ -303,7 +298,7 @@ function LeavesManager() {
                         notFoundOptionsButtonsArray={
                           showSearchFilterData
                             ? []
-                            : !permissionData?.permissions?.some(
+                            : permissionData?.permissions?.some(
                                   (item) =>
                                     item.label == 'edit' && item.is_allowed
                                 )

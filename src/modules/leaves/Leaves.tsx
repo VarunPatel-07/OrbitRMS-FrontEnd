@@ -1,5 +1,6 @@
 import { useContext, useEffect, useState } from 'react';
 
+import { LuPlus } from 'react-icons/lu';
 import { useSearchParams } from 'react-router-dom';
 
 import {
@@ -26,6 +27,21 @@ const LEAVE_TAB_PERMISSION: Record<
    SELF: 'my_leaves',
    TEAM: 'team_leaves',
    ORGANIZATION: 'organization_leaves',
+};
+
+const PAGE_HEADER: Record<string, { title: string; description: string }> = {
+   [LEAVE_MODULE_TAB_TYPE_OBJECT.SELF]: {
+      title: 'My Leaves',
+      description: 'Manage your leave requests',
+   },
+   [LEAVE_MODULE_TAB_TYPE_OBJECT.TEAM]: {
+      title: 'Team Leaves',
+      description: "Manage your team's leave requests",
+   },
+   [LEAVE_MODULE_TAB_TYPE_OBJECT.ORGANIZATION]: {
+      title: 'Organization Leaves',
+      description: 'Manage organization-wide leave requests',
+   },
 };
 
 const canView = (module?: PermissionsModuleInterface) =>
@@ -85,7 +101,7 @@ function Leaves() {
       },
 
       {
-         name: 'Leaves Manager',
+         name: 'Leaves',
          label: 'leaves-manager',
          link: `/${organization}/leaves`,
       },
@@ -148,31 +164,21 @@ function Leaves() {
          />
       );
 
+   const { title, description } = PAGE_HEADER[tabType];
+
    return (
       <div className='w-full h-full bg-transparent relative'>
          <Breadcrumbs BreadcrumbsNavigationFlow={BreadcrumbsObjects} />
          <div className='p-4 2xl:p-5 h-full !pt-14'>
-            <div className='rounded-xl h-full flex flex-col justify-end'>
-               <div className='bg-white rounded-t-xl border border-black/10 px-6 py-4'>
+            <div className='flex h-full flex-col overflow-hidden rounded-xl border border-black/10'>
+               <div className='border-b border-black/10 bg-white px-6 py-4'>
                   <div className='flex items-center justify-between'>
                      <div>
                         <h1 className='text-2xl font-semibold text-gray-900'>
-                           {tabType === LEAVE_MODULE_TAB_TYPE_OBJECT.SELF
-                              ? 'My'
-                              : tabType === LEAVE_MODULE_TAB_TYPE_OBJECT.TEAM
-                                ? 'Team'
-                                : 'Organization'}{' '}
-                           Leaves
+                           {title}
                         </h1>
-
-                        <p className='text-sm text-gray-500 mt-1'>
-                           Manage{' '}
-                           {tabType === LEAVE_MODULE_TAB_TYPE_OBJECT.SELF
-                              ? 'your'
-                              : tabType === LEAVE_MODULE_TAB_TYPE_OBJECT.TEAM
-                                ? "your team's"
-                                : 'organization-wide'}{' '}
-                           leave requests
+                        <p className='mt-1 text-sm text-gray-600'>
+                           {description}
                         </p>
                      </div>
                      <div className='flex flex-row items-stretch justify-end gap-10'>
@@ -182,16 +188,21 @@ function Leaves() {
                         />
                         <Button
                            type='button'
-                           className='text-white bg-[var(--them-green-color)] py-2 px-6 rounded-lg font-inter text-base font-semibold disabled:opacity-70 disabled:cursor-not-allowed'
+                           className='flex items-center gap-1.5 text-white bg-[var(--them-green-color)] py-2 px-5 rounded-lg font-inter text-base font-semibold disabled:opacity-70 disabled:cursor-not-allowed'
                            onClick={handelClickOnAddLeave}
                         >
-                           Add Leave
+                           <>
+                              <LuPlus size={18} aria-hidden='true' />
+                              Add Leave
+                           </>
                         </Button>
                      </div>
                   </div>
                </div>
                {/* Module Based Of The Tab Type */}
-               {getLeaveModuleOnTabType(tabType)}
+               <div className='hide-scrollbar min-h-0 grow overflow-auto bg-[#f3f5f9]'>
+                  {getLeaveModuleOnTabType(tabType)}
+               </div>
             </div>
          </div>
       </div>
