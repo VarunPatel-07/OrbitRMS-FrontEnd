@@ -2,6 +2,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 
 import { GlobalStateContentApiProvider } from '@/contexts/globalState/GlobalStateContectApi';
 import { NotificationContextApiProvider } from '@/contexts/notification/NotificationContextApi';
+import AuthLayout from '@/layouts/Auth.Layout';
 import DashboardLayout from '@/layouts/Dashboard.Layout';
 import MaintenanceMode from '@/modules/maintenanceMode/MaintenanceMode';
 import Onboarding from '@/modules/onboarding/Onboarding';
@@ -18,7 +19,9 @@ function RootRouterLayout() {
     <NotificationContextApiProvider>
       <BrowserRouter>
         <Routes>
-          <Route path='/auth/*' element={<AuthRoutes />} />
+          <Route path='/auth' element={<AuthLayout />}>
+            <Route path='*' element={<AuthRoutes />} />
+          </Route>
 
           <Route path='/verification/verify-email' element={<VerifyEmail />} />
           <Route path='/onboarding' element={<Onboarding />} />

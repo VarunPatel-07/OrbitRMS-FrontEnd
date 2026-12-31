@@ -1,8 +1,8 @@
 import { appRouterArraysInterface } from '@/interface/Global.interface';
-import CreateResetPassword from '@/modules/auth/pages/CreateResetPassword';
-import ForgotPassword from '@/modules/auth/pages/ForgotPassword';
-import SignIn from '@/modules/auth/pages/SignIn';
-import SignUp from '@/modules/auth/pages/SignUp/page';
+import CreatePassword from '@/modules/auth/pages/create-password/create-password.ui';
+import ForgotPassword from '@/modules/auth/pages/forgot-password/forgot-password.ui';
+import SignIn from '@/modules/auth/pages/sign-in/sign-in.ui';
+import SignUp from '@/modules/auth/pages/sign-up/sign-up.ui';
 
 export const APP_AUTH_ROUTES_MODULE_ARRAY: appRouterArraysInterface[] = [
    {
@@ -27,13 +27,13 @@ export const APP_AUTH_ROUTES_MODULE_ARRAY: appRouterArraysInterface[] = [
    {
       label: 'create-password',
       path: '/create-password',
-      module: <CreateResetPassword />,
+      module: <CreatePassword />,
       subModule: [],
    },
    {
       label: 'reset-password',
-      path: '/create-password',
-      module: <CreateResetPassword />,
+      path: '/reset-password',
+      module: <CreatePassword />,
       subModule: [],
    },
 ];

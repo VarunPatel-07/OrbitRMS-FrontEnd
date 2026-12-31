@@ -137,6 +137,7 @@ export default function SearchDrop({
       e.preventDefault();
       setHighlightIndex((perv) => Math.max(perv - 1, 0));
     } else if (e.key === 'Enter' && highlightIndex !== -1) {
+      e.preventDefault(); // Enter picks the option, it must not submit the form
       const option = filteredOptions[highlightIndex];
       const value =
         typeof option === 'object'
@@ -170,6 +171,7 @@ export default function SearchDrop({
       )}
       <div className='w-full relative'>
         <button
+          type='button'
           onClick={handleToggle}
           onKeyDown={handelKeyPress}
           ref={buttonRef}

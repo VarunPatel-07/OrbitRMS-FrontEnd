@@ -161,7 +161,7 @@ export const signUpApiFunction = async (
       if (response?.data?.success) {
          setLoader(false);
          return {
-            message: `We've sent a verification email to **${data.primaryEmail}**.  
+            message: `We've sent a verification email to ${data.primaryEmail}.  
         Please check your inbox and verify your email to activate your account.`,
             success: true,
             showModal: true,
@@ -177,7 +177,7 @@ export const signUpApiFunction = async (
       if (statusCode === 409) {
          return {
             message: `An organization with this email domain is already registered.  
-    Please contact the owner at **${response?.owner_email}**, or reach out to our support team for further assistance.`,
+    Please contact the owner at ${response?.owner_email}, or reach out to our support team for further assistance.`,
             success: false,
             showModal: true,
             title: 'Organization Already Exists!',
